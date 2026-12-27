@@ -3,7 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Frostlane Mazers</title>
+<title>Wintermaul TD</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/ui/icon-apple.png">
+<meta name="theme-color" content="#07131f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
@@ -24,12 +30,26 @@ input{user-select:text;-webkit-user-select:text}
 #panel button{font-size:12px}
 #rot{display:none;position:fixed;inset:0;background:#07131f;z-index:9;align-items:center;justify-content:center;font-size:22px}
 @media(orientation:portrait){#rot{display:flex}}
+/* home screen */
+#lobby{border:0;border-radius:0;padding:max(8px,env(safe-area-inset-top)) 8px 12px;display:flex;flex-direction:column;align-items:center;justify-content:safe center;background:linear-gradient(#06101a22,#06101add),url(assets/ui/home_backdrop.jpg) center/cover,#07131f}
+#lobby.hide{display:none}
+#lobby>*{flex:none}
+#title{margin:0;line-height:0}
+#logo{width:min(560px,92vw);max-height:44vh;object-fit:contain;filter:drop-shadow(0 6px 14px #000c)}
+#card{box-sizing:border-box;width:min(520px,100%);padding:12px;background:#08131fe0;border:2px solid #b79a4a;border-radius:10px;box-shadow:0 10px 30px #000a}
+#card>*{margin:6px}
+#card input{box-sizing:border-box;height:40px;vertical-align:middle}
+@media(max-height:500px){#logo{max-height:34vh}#card{padding:4px}#card>*,#card>* *{margin-block:2px}}
+#card button{background:linear-gradient(#24506f,#122a40);font-weight:bold;cursor:pointer}
+#create,#start,#solo{background:linear-gradient(#8a6a24,#57400f)!important}
+#rc{margin:4px;letter-spacing:6px;color:#ffe27a}
 </style>
 </head>
 <body>
 <canvas id="cv"></canvas>
 <div id="lobby" class="box">
-  <h2>Frostlane Mazers</h2>
+  <h1 id="title"><img id="logo" src="assets/ui/logo.png" alt="Wintermaul TD"></h1>
+  <div id="card">
   <div><input id="name" placeholder="Your name" maxlength="12"> <select id="race"></select></div>
   <div id="entry"><button id="create">Create room</button> <input id="code" placeholder="Code" maxlength="4" size="5"> <button id="join">Join room</button> <button id="solo">Play offline</button></div>
   <div id="room" class="hide">
@@ -38,9 +58,11 @@ input{user-select:text;-webkit-user-select:text}
     <label><input type="checkbox" id="team"> 2v2 teams (1+2 vs 3+4)</label>
     <div><button id="start">Start match</button></div>
   </div>
+  <div><button id="install">Install app</button></div>
   <div id="msg"></div>
+  </div>
 </div>
-<div id="top" class="box hide"><span id="info"></span><button id="speed">1x</button><button id="tilt">80°</button><button id="next">Send wave</button></div>
+<div id="top" class="box hide"><span id="info"></span><button id="speed">1x</button><button id="tilt">80°</button><button id="next">Send wave</button><button id="full" aria-label="Full screen">⛶</button></div>
 <div id="board" class="box hide"></div>
 <canvas id="mini" class="box hide"></canvas>
 <div id="panel" class="box"></div>
@@ -270,7 +292,7 @@ const lift=(x,y,h)=>{const [sx,sy,k]=P(x,y);return [sx,sy-h*k*.5,k]};
 const DIST=44;
 function resize(){
   const d=devicePixelRatio||1;cv.width=innerWidth*d;cv.height=innerHeight*d;cv.style.width=innerWidth+'px';cv.style.height=innerHeight+'px';
-  g.setTransform(d,0,0,d,0,0);S=Math.max(17,Math.min(28,innerHeight/22));
+  g.setTransform(d,0,0,d,0,0);S=Math.max(17,Math.min(64,innerHeight/22));
 }
 addEventListener('resize',resize);resize();
 // Perspective camera: world cells (x,y,height) to screen [x,y,scale]
@@ -354,7 +376,7 @@ const smalls={};
 function small(n,w){const i=art(n);if(!i)return null;if(!smalls[n]){const c=smalls[n]=document.createElement('canvas');c.width=w;c.height=w*i.height/i.width;const q=c.getContext('2d');q.imageSmoothingQuality='high';q.drawImage(i,0,0,c.width,c.height)}return smalls[n]}
 // map art in assets/map/, shrunk once so it does not look grainy
 const pics={};
-function pic(f,w){let o=pics[f];if(!o){o=pics[f]={i:new Image()};o.i.onload=()=>{const c=o.c=document.createElement('canvas');c.width=Math.min(w||o.i.width,o.i.width);c.height=c.width*o.i.height/o.i.width;const q=c.getContext('2d');q.imageSmoothingQuality='high';q.drawImage(o.i,0,0,c.width,c.height)};o.i.src='assets/map/'+f}return o.c}
+function pic(f,w){let o=pics[f];if(!o){o=pics[f]={i:new Image()};o.i.onload=()=>{const c=o.c=document.createElement('canvas');c.width=Math.min(w||o.i.width,o.i.width);c.height=c.width*o.i.height/o.i.width;const q=c.getContext('2d');q.imageSmoothingQuality='high';q.drawImage(o.i,0,0,c.width,c.height)};o.i.onerror=()=>{o.i.onerror=null;o.i.src=f};o.i.src='assets/map/'+f}return o.c}
 // rocky wall between lanes, repeated top to bottom
 function ridge(x){
   const img=pic('cliff_wall.png');
@@ -480,6 +502,28 @@ setInterval(()=>{
   hud();
 },50);
 (function frame(){if(lanes){clamp();draw()}requestAnimationFrame(frame)})();
+
+// ----- full screen and install -----
+const root=document.documentElement,goFull=root.requestFullscreen||root.webkitRequestFullscreen;
+const installed=matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches||navigator.standalone;
+function fullscreen(){
+  if(!goFull||document.fullscreenElement||document.webkitFullscreenElement)return;
+  try{Promise.resolve(goFull.call(root)).then(()=>screen.orientation?.lock?.('landscape')).catch(()=>{})}catch(e){}
+}
+// browsers only allow full screen straight after a tap
+for(const id of ['create','join','solo','start','full'])$(id).addEventListener('click',fullscreen);
+if(!goFull)$('full').classList.add('hide');
+let prompter;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompter=e});
+addEventListener('appinstalled',()=>$('install').classList.add('hide'));
+if(installed)$('install').classList.add('hide');
+$('install').onclick=async()=>{
+  if(prompter){prompter.prompt();await prompter.userChoice;prompter=null;return}
+  $('msg').textContent=/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1
+    ?'On iPhone or iPad: open in Safari, tap Share, then Add to Home Screen.'
+    :'Open your browser menu and choose Install app or Add to Home screen.';
+};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
 </html>
