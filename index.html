@@ -180,14 +180,17 @@ function path(tw,from){
   }
   return null;
 }
-function canBuild(l,c){
+// why a tower cannot go here (empty string = it can)
+function blockReason(l,c){
   const x=c%W,y=c/W|0,q=quadCells(c);
-  if(x>W-2||y<2||y>H-4||q.some(n=>l.bl[n]!=null))return false;
+  if(x>W-2||y<2||y>H-4)return 'Outside the build area';
+  if(q.some(n=>l.bl[n]!=null))return 'Overlaps another tower';
   const t={...l.bl};q.forEach(n=>t[n]=1);
-  if(!path(t,MID))return false;
+  if(!path(t,MID))return 'This would seal off the lane';
   const ok={};
-  return l.cr.every(m=>{const at=m.path[m.i];return !q.includes(at)&&!q.includes(Math.round(m.y)*W+Math.round(m.x))&&(ok[at]??=!!path(t,at))});
+  return l.cr.every(m=>{const at=m.path[m.i];return !q.includes(at)&&!q.includes(Math.round(m.y)*W+Math.round(m.x))&&(ok[at]??=!!path(t,at))})?'':'A creep is in the way';
 }
+const canBuild=(l,c)=>!blockReason(l,c);
 function reroute(l){for(const m of l.cr){const p=path(l.bl,m.path[m.i]);if(p){m.path=p;m.i=0}}}
 const cost=(t,lv)=>{const c=t[1];return lv?Math.round(c*(lv==1?1.5:3)):c};
 function apply(e){
@@ -307,7 +310,8 @@ let panelKey='';
 function button(text,fn,disabled){const b=document.createElement('button');b.innerHTML=text;b.disabled=disabled;b.onclick=fn;$('panel').append(b)}
 function panel(){
   const t=sel&&sel.l.tw[sel.c],own=sel&&sel.l.id==me&&!out(me),p=sel&&R.players[sel.l.id];
-  const key=sel?[sel.l.id,sel.c,t&&t.k,t&&t.lv,own,p.gold].join():'';
+  if(sel)sel.bad=!t&&own?blockReason(sel.l,sel.c):'';
+  const key=sel?[sel.l.id,sel.c,t&&t.k,t&&t.lv,own,p.gold,sel.bad].join():'';
   if(key==panelKey)return;panelKey=key;$('panel').innerHTML='';
   if(!sel)return;
   const types=RACES[p.race].t;
@@ -317,7 +321,8 @@ function panel(){
       if(t.lv<2)button('Upgrade '+cost(types[t.k],t.lv+1)+'g',()=>{act(sel.l,'u',sel.c);panel()},p.gold<cost(types[t.k],t.lv+1));
       button('Sell',()=>{act(sel.l,'s',sel.c);sel=null;panel()});
     }
-  }else if(own)types.forEach((q,k)=>button(q[0]+'<br>'+q[1]+'g',()=>{act(sel.l,'b',sel.c,k);panel()},p.gold<q[1]));
+  }else if(sel.bad){const m=document.createElement('span');m.textContent=sel.bad+'. You can’t build here.';m.style.cssText='align-self:center;padding:8px 10px;border-radius:4px;background:#8c1f1f;font-weight:bold';$('panel').append(m)}
+  else if(own)types.forEach((q,k)=>button(q[0]+'<br>'+q[1]+'g',()=>{act(sel.l,'b',sel.c,k);panel()},p.gold<q[1]));
   button('✕',()=>{sel=null;panel()});
 }
 function hud(){
@@ -342,18 +347,36 @@ function skin(img,a,b,d,u=0,v=0,n=1){const w=img.width/n,h=img.height/n;g.save()
 const flat=(x,y,w,h,z=0)=>[P(x,y,z),P(x+w,y,z),P(x+w,y+h,z),P(x,y+h,z)];
 function sprite(img,x,y,size){const [sx,sy,k]=P(x,y),w=size*k/.8,h=w*img.height/img.width,top=sy-h+w*.2;g.drawImage(img,sx-w/2,top,w,h);return top}
 function shade(x,y,r){const [sx,sy,k]=P(x,y);g.fillStyle='#0207';g.beginPath();g.ellipse(sx+r*k*.3,sy,r*k,r*k*SN,0,0,7);g.fill()}
+// repeatable random number 0..1 for scenery
+const rnd=(a,b)=>{const v=Math.sin(a*127.1+b*311.7)*43758.5453;return v-Math.floor(v)};
+// shrink big art once, smoothly, so it does not look grainy when drawn small
+const smalls={};
+function small(n,w){const i=art(n);if(!i)return null;if(!smalls[n]){const c=smalls[n]=document.createElement('canvas');c.width=w;c.height=w*i.height/i.width;const q=c.getContext('2d');q.imageSmoothingQuality='high';q.drawImage(i,0,0,c.width,c.height)}return smalls[n]}
+// map art in assets/map/, shrunk once so it does not look grainy
+const pics={};
+function pic(f,w){let o=pics[f];if(!o){o=pics[f]={i:new Image()};o.i.onload=()=>{const c=o.c=document.createElement('canvas');c.width=Math.min(w||o.i.width,o.i.width);c.height=c.width*o.i.height/o.i.width;const q=c.getContext('2d');q.imageSmoothingQuality='high';q.drawImage(o.i,0,0,c.width,c.height)};o.i.src='assets/map/'+f}return o.c}
+// rocky wall between lanes, repeated top to bottom
 function ridge(x){
-  for(let y=-3;y<H;y+=2){
-    const h=.9+((y*7+x*3)%5+5)%5*.18,t=flat(x+.3,y,1.4,2,h*2),b=flat(x,y,2,2),img=art('cliff');
-    if(camX<x){quad([t[0],t[3],b[3],b[0]],'#24638f');if(img)skin(img,t[0],t[3],b[0])}
-    if(camX>x+2){quad([t[1],t[2],b[2],b[1]],'#1b4a6e');if(img)skin(img,t[1],t[2],b[1])}
-    quad([t[3],t[2],b[2],b[3]],'#2f79a8');quad(t,(y&2)?'#5f93b8':'#4f83aa');
+  const img=pic('cliff_wall.png');
+  quad(flat(x+.3,-4,1.4,H+8),'#17293a');
+  if(!img)return;
+  const hh=2.6*img.height/img.width;
+  for(let y=-4;y<H+4;y+=hh){const q=flat(x-.3,y,2.6,hh*.97);if(q[3][1]>0&&q[0][1]<innerHeight)skin(img,q[0],q[1],q[3])}
+}
+function forestFloor(){
+  const img=pic('forest_floor.jpg');if(!img)return;
+  for(const x0 of [-26,span()-1])for(let x=x0;x<x0+25;x+=8)for(let y=-16;y<H+16;y+=8){
+    const q=flat(x,y,8,8);
+    if(q[2][0]>0&&q[3][0]<innerWidth+80&&q[2][1]>0&&q[0][1]<innerHeight)skin(img,q[0],q[1],q[3]);
   }
 }
-function pine(x,y){
-  const img=art('tree');shade(x,y,.7);if(img)return sprite(img,x,y,3.6);
-  for(let i=0;i<3;i++){const z=.3+i*.6,r=.8-i*.2;quad([lift(x-r,y,z),lift(x,y,z+1.1),lift(x+r,y,z)],['#0d2b33','#143b44','#1f515a'][i])}
+// a flat top-down picture, w cells wide, centred on a map point
+function decal(f,x,y,w,res){
+  const [sx,sy,k]=P(x,y),img=pic(f,res);if(!img)return;
+  const dw=w*k,dh=dw*img.height/img.width;
+  if(sx>-dw&&sx<innerWidth+dw&&sy>-dh&&sy<innerHeight+dh)g.drawImage(img,sx-dw/2,sy-dh/2,dw,dh);
 }
+const PROPS='fence_broken_1 rubble_1 stump_large_1 branch_upright stump_small branches_crossed branches_bundle rubble_2 rocks_snowy_1 lantern_standing branches_pile fence_broken_2 rocks_snowy_2 fence_broken_3 rubble_3 lantern_fallen_1 snow_mound_1 lantern_fallen_2 stump_large_2 rubble_branches fence_broken_4 snow_mound_2'.split(' ');
 function tower(x,y,t,ri){
   const race=RACES[ri],col=race.c,h=.45+t.k*.08+t.lv*.15,img=art('tower_'+race.n.toLowerCase()+'_'+(t.k+1));
   shade(x,y,.75);
@@ -392,14 +415,15 @@ function draw(){
   g.fillStyle='#04101c';g.fillRect(0,0,innerWidth,innerHeight);
   quad(flat(-18,-12,span()+36,H+20),'#0c2436');
   mm.width=Math.min(180,lanes.length*30);mm.height=64;
-  const mw=mm.width/lanes.length,objs=[],add=(y,f)=>objs.push([y,f]),ground=art('ground');
+  const mw=mm.width/lanes.length,objs=[],add=(y,f)=>objs.push([y,f]),ground=pic('lane_ground.jpg');
+  forestFloor();
   for(const l of lanes){
     const lx=l.i*G,ri=R.players[l.id].race,race=RACES[ri];
     for(let y=0;y<H;y+=2)for(let x=0;x<W;x+=2){
       const q=flat(lx+x,y,2.03,2.03);
       if(q[2][0]<0||q[3][0]>innerWidth)continue;
-      quad(q,'#69add9');if(ground)skin(ground,q[0],q[1],q[3],x/2%4,y/2%4,4);
-      quad(q,(x+y)%4?'#06408f94':'#06408f8a');
+      quad(q,'#69add9');if(ground)skin(ground,q[0],q[1],q[3],x/2%8,y/2%8,8);
+      quad(q,(x+y)%4?'#9fd0ff0d':'#00000014');
     }
     quad(flat(lx+MID-1,0,2,2),'#3a2370');quad(flat(lx+MID-1,H-2,2,2),'#8c2f2f');
     // drawn slightly larger than the 2x2 footprint so neighbouring platforms join up
@@ -412,7 +436,20 @@ function draw(){
     for(const m of l.cr)circle(mg,mx+2+(m.x+.5)*(mw-4)/W,m.y*2+1,1.5,'#f33');
   }
   for(let i=0;i<=lanes.length;i++)ridge(i*G-2);
-  for(let y=-4;y<H+4;y+=3.4)for(const x of [-5,-9,span()+3,span()+7]){const yy=y+(Math.abs(x)%2);add(yy,()=>pine(x,yy))}
+  // dense forest of clumps and single trees, with props along the cliff foot
+  for(let r=0,y=-8;y<H+8;y+=2.1,r++){
+    for(let c=0;c<6;c++){
+      const d=4.6+c*2.6+(r%2)*1.3;
+      for(const [x,seed] of [[-d,c+1],[span()+d-2,c+40]]){
+        const tx=x+(rnd(r,seed)-.5)*1.4,ty=y+(rnd(seed,r)-.5)*1.2,clump=rnd(r+3,seed)<.55,n=1+(rnd(seed+5,r)*(clump?5:4)|0);
+        add(ty,()=>decal('tree_'+(clump?'clump_':'single_')+n+'.png',tx,ty,clump?4.4+rnd(r,seed+2):2.4+rnd(r,seed+2),clump?256:160));
+      }
+    }
+    for(const [x,seed] of [[-3.1,7],[span()+1.1,8]])if(rnd(r,seed)<.7){
+      const ty=y+rnd(seed,r),f='prop_'+PROPS[rnd(r+1,seed)*PROPS.length|0]+'.png';
+      add(ty-3,()=>decal(f,x+(rnd(r,seed+3)-.5),ty,1.4+rnd(r,seed+4)*.6,128));
+    }
+  }
   objs.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]());
   g.lineWidth=2;
   for(const l of lanes){
@@ -422,7 +459,8 @@ function draw(){
   mg.strokeStyle='#fff';mg.strokeRect((camX-innerWidth/S/2)/span()*mm.width,0,innerWidth/S/span()*mm.width,64);
   if(sel){
     const lx=sel.l.i*G,x=sel.c%W,y=sel.c/W|0,t=sel.l.tw[sel.c],loop=pts=>{g.beginPath();pts.forEach(p=>g.lineTo(p[0],p[1]));g.closePath();g.stroke()};
-    g.strokeStyle='#3f3';loop(flat(lx+x,y,2,2));
+    g.strokeStyle=sel.bad?'#ff3b3b':'#3f3';loop(flat(lx+x,y,2,2));
+    if(sel.bad){quad(flat(lx+x,y,2,2),'#ff202066');const [tx,ty]=P(lx+x+1,y);g.font='bold 14px sans-serif';g.textAlign='center';g.lineWidth=4;g.strokeStyle='#000';g.strokeText(sel.bad,tx,ty-8);g.fillStyle='#ff8a8a';g.fillText(sel.bad,tx,ty-8);g.lineWidth=2;g.strokeStyle='#ff3b3b'}
     if(t){const r=RACES[R.players[sel.l.id].race].t[t.k][3]*2+t.lv*.5;loop([...Array(40)].map((_,i)=>P(lx+x+1+Math.cos(i/6.366)*r,y+1+Math.sin(i/6.366)*r)))}
   }
 }
