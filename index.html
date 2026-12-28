@@ -43,6 +43,16 @@ input{user-select:text;-webkit-user-select:text}
 #card button{background:linear-gradient(#24506f,#122a40);font-weight:bold;cursor:pointer}
 #create,#start,#solo{background:linear-gradient(#8a6a24,#57400f)!important}
 #rc{margin:4px;letter-spacing:6px;color:#ffe27a}
+/* big, readable in-game bars */
+#top,#panel,#board{--f:clamp(17px,2.5vmin,32px);font-size:var(--f)}
+#top button,#panel button{font-size:var(--f);font-weight:bold;min-height:clamp(48px,7vmin,88px);min-width:clamp(48px,7vmin,88px);padding:6px .7em}
+#panel{gap:8px;max-width:75vw;align-items:center}
+#board td{padding:.15em .4em}
+#mini{height:clamp(72px,13vmin,170px)}
+#settings{position:fixed;z-index:8;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,88vw);text-align:center;font-size:20px;padding:18px}
+#settings label{display:flex;gap:14px;align-items:center;justify-content:center;min-height:56px}
+#settings input{width:30px;height:30px;min-height:0}
+#settings button{font-size:20px;min-width:140px;min-height:52px}
 </style>
 </head>
 <body>
@@ -58,14 +68,15 @@ input{user-select:text;-webkit-user-select:text}
     <label><input type="checkbox" id="team"> 2v2 teams (1+2 vs 3+4)</label>
     <div><button id="start">Start match</button></div>
   </div>
-  <div><button id="install">Install app</button></div>
+  <div><button id="install">Install app</button> <button class="gear">⚙ Settings</button></div>
   <div id="msg"></div>
   </div>
 </div>
-<div id="top" class="box hide"><span id="info"></span><button id="speed">1x</button><button id="tilt">80°</button><button id="next">Send wave</button><button id="full" aria-label="Full screen">⛶</button></div>
+<div id="top" class="box hide"><span id="info"></span><button id="speed">1x</button><button id="tilt">80°</button><button id="next">Send wave</button><button id="full" aria-label="Full screen">⛶</button><button class="gear" aria-label="Settings">⚙</button></div>
 <div id="board" class="box hide"></div>
 <canvas id="mini" class="box hide"></canvas>
 <div id="panel" class="box"></div>
+<div id="settings" class="box hide"><h3>Settings</h3><label><input type="checkbox" id="gridbox">Show grid squares</label><button id="done">Done</button></div>
 <div id="rot">Please rotate your device</div>
 <script>
 // ===== PASTE YOUR FIREBASE KEYS HERE =====
@@ -81,7 +92,7 @@ const firebaseConfig = {
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const W=18,H=32,G=W+7,MID=W>>1,quadCells=c=>[c,c+1,c+W,c+W+1],DT=.05,WAVES=30;
+const W=18,H=32,G=W+9,MID=W>>1,quadCells=c=>[c,c+1,c+W,c+W+1],DT=.05,WAVES=30;
 // name, cost, damage, range, cooldown, splash radius (-1 = hits all in range), slow
 const RACES=[
  {n:'Crystal',c:'#ff5fa2',m:[1,1,1,1],t:[['Shard',10,8,2.5,.4],['Prism',25,18,3,.35],['Nova',45,22,2.5,.5,1.2],['Lance',90,70,4.5,.5],['Heart',200,95,3.5,.2,.8]]},
@@ -157,7 +168,7 @@ function onRoom(){
   }
   if(!lanes){
     if(!R.order.includes(me))return;
-    lanes=R.order.map((id,i)=>({id,i,tw:{},bl:rocks(i),cr:[],q:[],fx:[]}));
+    lanes=R.order.map((id,i)=>({id,i,tw:{},bl:{},cr:[],q:[],fx:[]}));
     for(const e of ['lobby'])$(e).classList.add('hide');
     for(const e of ['top','board','mini'])$(e).classList.remove('hide');
     resize();focus(R.order.indexOf(me));
@@ -188,15 +199,11 @@ function checkEnd(){
 }
 
 // ----- mazing -----
-// squares covered by painted rock, per side of the picture: [row from, row to, column from, column to]
-const ROCK=[[[0,2,0,0],[4,6,0,0]],[[0,2,16,17],[3,6,17,17]]];
-function rocks(i){const o={};for(const [y0,y1,x0,x1] of ROCK[i%2])for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)o[y*W+x]=-1;return o}
-// rows kept clear for the entrance and exit
-const noBuild=y=>y<2||y>H-3;
-// the building grid, red where nothing can be built
-function grid(l,lx){
-  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(noBuild(y)||l.bl[y*W+x]==-1)quad(flat(lx+x,y,1,1),'#e0303066');
-  g.lineWidth=1;g.strokeStyle='#1b466e66';g.beginPath();
+// thin building grid, only drawn when ticked in Settings
+let showGrid=false;try{showGrid=localStorage.getItem('grid')=='1'}catch(e){}
+function grid(lx){
+  if(!showGrid)return;
+  g.lineWidth=1;g.strokeStyle='#1b466e88';g.beginPath();
   const line=(a,b)=>{g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1])};
   for(let x=0;x<=W;x++)line(P(lx+x,0),P(lx+x,H));
   for(let y=0;y<=H;y++)line(P(lx,y),P(lx+W,y));
@@ -219,8 +226,9 @@ function path(tw,from){
 // why a tower cannot go here (empty string = it can)
 function blockReason(l,c){
   const x=c%W,y=c/W|0,q=quadCells(c);
-  if(x>W-2||y<2||y>H-4)return 'Outside the build area';
-  if(q.some(n=>l.bl[n]==-1))return 'Rocks are in the way';
+  if(x>W-2||y<0||y>H-2)return 'Outside the build area';
+  // creeps appear on the top middle square, so it cannot be covered
+  if(q.includes(MID))return 'This would seal off the lane';
   if(q.some(n=>l.bl[n]!=null))return 'Overlaps another tower';
   const t={...l.bl};q.forEach(n=>t[n]=1);
   if(!path(t,MID))return 'This would seal off the lane';
@@ -336,8 +344,8 @@ cv.onpointerup=e=>{
     sel=null;
     if(l&&x>=0&&x<W&&y>=0&&y<H){
       const hit=l.bl[y*W+Math.floor(x)];
-      if(hit!=null&&hit>=0)sel={l,c:hit};
-      else if(l.id==me)sel={l,c:Math.max(2,Math.min(H-4,Math.round(wy-1)))*W+Math.max(0,Math.min(W-2,Math.round(x-1)))};
+      if(hit!=null)sel={l,c:hit};
+      else if(l.id==me)sel={l,c:Math.max(0,Math.min(H-2,Math.round(wy-1)))*W+Math.max(0,Math.min(W-2,Math.round(x-1)))};
     }
     panel();
   }
@@ -448,23 +456,41 @@ function creep(x,y,m){
   const [bx,ly,k]=lift(x,y,sz+.35),by=barY??ly,w=k*sz*.7;
   g.fillStyle='#000';g.fillRect(bx-w/2,by,w,4);g.fillStyle=m.st>0?'#6ef':'#2e2';g.fillRect(bx-w/2,by,w*Math.max(0,m.hp/m.max),4);
 }
-// one painted scene; the building grid sits invisibly on top of its two lanes.
-// Picture pixels: lane centres at x 535 and 815, lanes run from y 185 to 545.
-const PX=11.2,PY=360/H;
+// the painted arena comes as four quarters in assets/map/, joined into one picture here.
+// Sharper quarters can be dropped in under the same names at any size.
+// Positions are in master picture pixels (1679 x 937): lane centres at x 645 and 1019, lanes start at y 200.
+const MW=1679,MH=937,LX=645,RX=1019,TOP=200,PX=(RX-LX)/G,PY=13,MIDX=(LX+RX)/2,HALF=(RX-LX)/2;
+let arenaPic;
+function arena(){
+  if(arenaPic)return arenaPic;
+  const q=['top_left','top_right','bottom_left','bottom_right'].map(n=>pic('arena_'+n+'.jpg'));
+  if(!q.every(Boolean))return;
+  const k=Math.min(2.4,Math.max(1,q[0].width/839)),c=document.createElement('canvas');
+  c.width=Math.round(MW*k);c.height=Math.round(MH*k);
+  const t=c.getContext('2d'),cx=Math.round(839*k),cy=Math.round(468*k);
+  t.imageSmoothingQuality='high';
+  t.drawImage(q[0],0,0,cx,cy);t.drawImage(q[1],cx,0,c.width-cx,cy);
+  t.drawImage(q[2],0,cy,cx,c.height-cy);t.drawImage(q[3],cx,cy,c.width-cx,c.height-cy);
+  return arenaPic=c;
+}
 function backdrop(img,x0,x1,wx){
-  const r=img.width/1376,cw=4*PX;
-  for(let x=x0;x<x1;x+=cw)for(let y=0;y<768;y+=4*PY){
-    const w=Math.min(cw,x1-x),h=Math.min(4*PY,768-y),q=flat(wx+(x-x0)/PX,(y-185)/PY,w/PX,h/PY);
+  const r=img.width/MW,cw=4*PX;
+  for(let x=x0;x<x1;x+=cw)for(let y=0;y<MH;y+=4*PY){
+    const w=Math.min(cw,x1-x),h=Math.min(4*PY,MH-y),q=flat(wx+(x-x0)/PX,(y-TOP)/PY,w/PX,h/PY);
     if(Math.max(q[1][0],q[2][0])<0||Math.min(q[0][0],q[3][0])>innerWidth||q[2][1]<0||q[0][1]>innerHeight)continue;
-    g.save();g.transform(q[1][0]-q[0][0],q[1][1]-q[0][1],q[3][0]-q[0][0],q[3][1]-q[0][1],q[0][0],q[0][1]);
-    g.drawImage(img,x*r,y*r,w*r,h*r,0,0,1+1.5/(w*S/PX),1+1.5/(h*S/PY));g.restore();
+    // average both edges of the perspective shape, and overlap neighbours by a few pixels so no seams show
+    const ax=(q[1][0]-q[0][0]+q[2][0]-q[3][0])/2,ay=(q[1][1]-q[0][1]+q[2][1]-q[3][1])/2,
+      bx=(q[3][0]-q[0][0]+q[2][0]-q[1][0])/2,by=(q[3][1]-q[0][1]+q[2][1]-q[1][1])/2,
+      mx=(q[0][0]+q[1][0]+q[2][0]+q[3][0])/4,my=(q[0][1]+q[1][1]+q[2][1]+q[3][1])/4,pad=4,u=pad/w,v=pad/h;
+    g.save();g.transform(ax,ay,bx,by,mx-(ax+bx)/2,my-(ay+by)/2);
+    g.drawImage(img,(x-pad)*r,(y-pad)*r,(w+2*pad)*r,(h+2*pad)*r,-u,-v,1+2*u,1+2*v);g.restore();
   }
 }
 function battlefield(){
-  const img=pic('battlefield.jpg');if(!img)return;
-  lanes.forEach((l,i)=>{const c=i%2?815:535;backdrop(img,c-140,c+140,i*G+W/2-140/PX)});
-  backdrop(img,0,395,W/2-535/PX);
-  const n=lanes.length-1;backdrop(img,955,1376,n*G+W/2+140/PX);
+  const img=arena();if(!img)return;
+  lanes.forEach((l,i)=>{const c=i%2?RX:LX;backdrop(img,c-HALF,c+HALF,i*G+W/2-HALF/PX)});
+  backdrop(img,0,LX-HALF,W/2-LX/PX);
+  backdrop(img,RX+HALF,MW,(lanes.length-1)*G+W/2+HALF/PX);
 }
 function draw(){
   g.fillStyle='#04101c';g.fillRect(0,0,innerWidth,innerHeight);
@@ -473,7 +499,7 @@ function draw(){
   const mw=mm.width/lanes.length,objs=[],add=(y,f)=>objs.push([y,f]);
   for(const l of lanes){
     const lx=l.i*G,ri=R.players[l.id].race,race=RACES[ri];
-    grid(l,lx);
+    grid(lx);
     // drawn slightly larger than the 2x2 footprint so neighbouring platforms join up
     for(const c in l.tw){const q=flat(lx+c%W-.15,(c/W|0)-.15,2.3,2.52);if(padImg.complete)skin(padImg,q[0],q[1],q[3])}
     for(const c in l.tw){const x=lx+c%W+1,y=(c/W|0)+1;add(y,()=>tower(x,y,l.tw[c],ri))}
@@ -535,6 +561,12 @@ $('install').onclick=async()=>{
     :'Open your browser menu and choose Install app or Add to Home screen.';
 };
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+// ----- settings -----
+$('gridbox').checked=showGrid;
+$('gridbox').onchange=e=>{showGrid=e.target.checked;try{localStorage.setItem('grid',showGrid?'1':'0')}catch(err){}};
+for(const b of document.querySelectorAll('.gear'))b.onclick=()=>$('settings').classList.toggle('hide');
+$('done').onclick=()=>$('settings').classList.add('hide');
 </script>
 </body>
 </html>
