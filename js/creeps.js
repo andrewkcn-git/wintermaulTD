@@ -1,0 +1,63 @@
+// Creep roster and animation. Each file in assets/creeps/ is one row of frames.
+const CREEP_DIR='assets/creeps/';
+// name: [file, frames, height in squares]
+const CREEPS={
+  skeleton:['undead/skeleton_warrior',10,2.2], ghoul:['undead/ghoul',10,2],
+  wolf:['beasts/dire_wolf',10,1.9], hound:['beasts/bone_hound',10,2],
+  wraith:['spirits/frost_wraith',10,2.3], shaman:['casters/necro_shaman',10,2.3], warlock:['casters/warlock',10,2.5],
+  knight:['elites/undead_knight',10,2.6], rider:['elites/death_knight_rider',10,3]
+};
+for(const n of ['shadow','frost','fire','void','spectral'])CREEPS['wyvern_'+n]=['flyers/wyvern_'+n,9,2.4];
+for(const n of ['moss','frost','magma','void','forest'])CREEPS['golem_'+n]=['golems/golem_'+n,8,2.8];
+// lords and dragons are drawn from several directions: frames to use when walking down, up, sideways
+for(const n of ['frost','fire','void','nature','holy'])CREEPS['lord_'+n]=['lords/knight_'+n,8,3.4,{down:[0,1],up:[4,5],side:[2,3]}];
+for(const n of ['frost','magma','void'])CREEPS['dragon_'+n]=['bosses/dragon_'+n,7,4.6,{down:[0],up:[4],side:[6]}];
+CREEPS.phoenix=['phoenix/phoenix_fly_up',6,3.8];
+
+// who appears, in wave order, for each armour type (light, medium, heavy, boss)
+const ROSTER=[
+  ['skeleton','ghoul','wolf','wyvern_shadow','hound','wyvern_frost','wyvern_fire','wyvern_spectral'],
+  ['wraith','shaman','wyvern_void','warlock','golem_moss','lord_nature','golem_forest','lord_holy'],
+  ['knight','rider','golem_frost','golem_magma','golem_void','lord_frost','lord_fire','lord_void'],
+  ['lord_frost','dragon_frost','phoenix','dragon_magma','lord_void','dragon_void']
+];
+function creepKind(wave,type){
+  let turn=0;
+  for(let n=1;n<wave;n++)if((n%5?(n-1)%3:3)==type)turn++;
+  return ROSTER[type][turn%ROSTER[type].length];
+}
+const creepImages={},creepPose=new WeakMap(),kinds={};
+function creepImage(file){
+  let i=creepImages[file];
+  if(!i){i=creepImages[file]=new Image();i.src=CREEP_DIR+file+'.png'}
+  return i.complete&&i.naturalWidth?i:null;
+}
+function creep(x,y,m){
+  const pose=creepPose.get(m)||{x,y,dir:'down',flip:false};
+  const dx=x-pose.x,dy=y-pose.y;
+  if(Math.abs(dx)+Math.abs(dy)>.05){
+    pose.dir=Math.abs(dx)>Math.abs(dy)?'side':dy<0?'up':'down';
+    if(Math.abs(dx)>.02)pose.flip=dx<0;
+    pose.x=x;pose.y=y;
+  }
+  creepPose.set(m,pose);
+  const key=m.n+':'+m.a,name=kinds[key]||(kinds[key]=creepKind(m.n,m.a));
+  let [file,count,size,views]=CREEPS[name],flip=pose.flip;
+  const tick=Math.floor(Date.now()/(views?260:90)+m.max);
+  let frame=views?views[pose.dir][tick%views[pose.dir].length]:tick%count,turn=0;
+  if(name=='phoenix'){
+    if(pose.dir=='side')file='phoenix/phoenix_fly_side';
+    else{flip=false;if(pose.dir=='down')turn=Math.PI}
+  }
+  const [sx,sy,k]=P(x,y),img=creepImage(file),h=k*size;
+  shade(x,y,size*.3);
+  let top=sy+k*.4-h;
+  if(img){
+    const fw=img.width/count,w=h*fw/img.height;
+    g.save();g.translate(sx,sy+k*.4-h/2);g.rotate(turn);if(flip)g.scale(-1,1);
+    g.drawImage(img,frame*fw,0,fw,img.height,-w/2,-h/2,w,h);g.restore();
+  }
+  const bw=k*Math.max(1.2,size*.55);
+  g.fillStyle='#000b';g.fillRect(sx-bw/2,top-6,bw,5);
+  g.fillStyle=m.sl>0?'#6fd4ff':'#5fe04a';g.fillRect(sx-bw/2+1,top-5,(bw-2)*Math.max(0,m.hp/m.max),3);
+}

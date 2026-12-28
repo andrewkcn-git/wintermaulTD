@@ -10,6 +10,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="css/hud.css">
+<script src="js/creeps.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
@@ -72,11 +74,11 @@ input{user-select:text;-webkit-user-select:text}
   <div id="msg"></div>
   </div>
 </div>
-<div id="top" class="box hide"><span id="info"></span><button id="speed">1x</button><button id="tilt">80°</button><button id="next">Send wave</button><button id="full" aria-label="Full screen">⛶</button><button class="gear" aria-label="Settings">⚙</button></div>
+<div id="top" class="box hide"><span id="info"></span><button id="speed">1x</button><button id="next">Send wave</button><button class="gear" aria-label="Settings">⚙</button></div>
 <div id="board" class="box hide"></div>
 <canvas id="mini" class="box hide"></canvas>
 <div id="panel" class="box"></div>
-<div id="settings" class="box hide"><h3>Settings</h3><label><input type="checkbox" id="gridbox">Show grid squares</label><button id="done">Done</button></div>
+<div id="settings" class="box hide"><h3>Settings</h3><label><input type="checkbox" id="gridbox">Show grid squares</label><button id="tilt">80°</button><button id="full">Full screen</button><button id="done">Done</button></div>
 <div id="rot">Please rotate your device</div>
 <script>
 // ===== PASTE YOUR FIREBASE KEYS HERE =====
@@ -101,7 +103,7 @@ const RACES=[
  {n:'Siege',c:'#8fd14f',m:[.75,1,1.4,1.1],t:[['Spikes',7,7,1.8,.9],['Lobber',30,40,4,1.6,1.2],['Ballista',45,90,4.5,1.4],['Mortar',80,100,5.5,2,1.8],['Behemoth',220,450,5,2,2]]}
 ];
 const ARM=['Light','Medium','Heavy','Boss'];
-const wave=n=>{const a=n%5?(n-1)%3:3;return{a,count:a==3?2:14,hp:30*Math.pow(1.2,n-1)*(a==3?9:1),spd:[4,3.2,2.6,2.2][a],gold:(1+(n>>2))*(a==3?6:1)}};
+const wave=n=>{const a=n%5?(n-1)%3:3;return{n,a,count:a==3?2:14,hp:30*Math.pow(1.2,n-1)*(a==3?9:1),spd:[4,3.2,2.6,2.2][a],gold:(1+(n>>2))*(a==3?6:1)}};
 RACES.forEach((r,i)=>$('race').add(new Option(r.n,i)));
 
 let db,ref,R,me='p'+Math.random().toString(36).slice(2,8),code,lanes,seen={},lastWave=0,waveT=15,sel,seq=0,over='';
@@ -352,7 +354,10 @@ cv.onpointerup=e=>{
   drag=null;
 };
 let panelKey='';
-function button(text,fn,disabled){const b=document.createElement('button');b.innerHTML=text;b.disabled=disabled;b.onclick=fn;$('panel').append(b)}
+// tower pictures: your crystal art, the older portraits for other races
+const portrait=(race,k)=>race==0?'assets/tower_crystal_'+(k+1)+'.png':'assets/ui/portraits/'+['p0','p1','p2','p3','ptesla'][k%5]+'.png';
+const card=(race,k,name,note)=>`<img src="${portrait(race,k)}" alt=""><span>${name}</span><span>${note}</span>`;
+function button(text,fn,disabled,cls){const b=document.createElement('button');b.innerHTML=text;b.className=cls||'';if(cls&&cls.startsWith('act'))b.setAttribute('aria-label',text);b.disabled=disabled;b.onclick=fn;$('panel').append(b)}
 function panel(){
   const t=sel&&sel.l.tw[sel.c],own=sel&&sel.l.id==me&&!out(me),p=sel&&R.players[sel.l.id];
   if(sel)sel.bad=!t&&own?blockReason(sel.l,sel.c):'';
@@ -361,18 +366,21 @@ function panel(){
   if(!sel)return;
   const types=RACES[p.race].t;
   if(t){
-    button(types[t.k][0]+' Lv'+(t.lv+1),null,true);
+    button(card(p.race,t.k,types[t.k][0],'Level '+(t.lv+1)),null,false,'card');
     if(own){
-      if(t.lv<2)button('Upgrade '+cost(types[t.k],t.lv+1)+'g',()=>{act(sel.l,'u',sel.c);panel()},p.gold<cost(types[t.k],t.lv+1));
-      button('Sell',()=>{act(sel.l,'s',sel.c);sel=null;panel()});
+      if(t.lv<2)button('Upgrade',()=>{act(sel.l,'u',sel.c);panel()},p.gold<cost(types[t.k],t.lv+1),'act upgrade');
+      if(t.lv<2){const c=document.createElement('span');c.textContent=cost(types[t.k],t.lv+1)+'g';$('panel').append(c)}
+      button('Sell',()=>{act(sel.l,'s',sel.c);sel=null;panel()},false,'act sell');
     }
   }else if(sel.bad){const m=document.createElement('span');m.textContent=sel.bad+'. You can’t build here.';m.style.cssText='align-self:center;padding:8px 10px;border-radius:4px;background:#8c1f1f;font-weight:bold';$('panel').append(m)}
-  else if(own)types.forEach((q,k)=>button(q[0]+'<br>'+q[1]+'g',()=>{act(sel.l,'b',sel.c,k);panel()},p.gold<q[1]));
-  button('✕',()=>{sel=null;panel()});
+  else if(own)types.forEach((q,k)=>button(card(p.race,k,q[0],q[1]+'g'),()=>{act(sel.l,'b',sel.c,k);panel()},p.gold<q[1],'card'));
+  button('Close',()=>{sel=null;panel()},false,'act cancel');
 }
 function hud(){
   const w=wave(Math.min(WAVES,lastWave+1));
-  $('info').innerHTML=over||`Wave ${lastWave}/${WAVES}. Next: ${ARM[w.a]} ${lastWave<WAVES?Math.ceil(waveT)+'s':''}`;
+  const mine=R.players[me];
+  $('info').innerHTML=over?`<span class="pill">${over}</span>`:(mine?`<span class="pill">❤️ ${lives(me)}</span><span class="pill">💰 ${mine.gold}</span>`:'')+`<span class="pill">Wave ${lastWave}/${WAVES} · ${ARM[w.a]} ${lastWave<WAVES?Math.ceil(waveT)+'s':''}</span>`;
+  $('speed').dataset.v=R.speed;
   $('speed').textContent=R.speed+'x';$('speed').disabled=!isHost();$('next').classList.toggle('hide',!isHost());
   const html='<table><tr><td>Player<td>Gold<td>Kills<td>Lives</tr>'+R.order.map((id,i)=>{const p=R.players[id];return `<tr data-i="${i}">`+(out(id)?`<td colspan=4>---- OUT ---- ${esc(p.name)}`:`<td style="color:${RACES[p.race].c}">${R.team?group(id)+' ':''}${esc(p.name)}<td>${p.gold}<td>${p.kills}<td>${lives(id)}`)}).join('')+'</table>';
   if($('board').dataset.h!=html)$('board').innerHTML=$('board').dataset.h=html;
@@ -441,20 +449,6 @@ function tower(x,y,t,ri){
   }
   const [sx,py,k]=lift(x,y,h+1.5),sy=barY??py;g.fillStyle='#000';g.fillRect(sx-k*.8,sy,k*1.6,4);g.fillStyle='#1fd51f';g.fillRect(sx-k*.8+1,sy+1,k*1.6-2,2);
   g.fillStyle='#ffe27a';g.font='bold '+k*.44+'px sans-serif';g.textAlign='center';g.fillText('★'.repeat(t.lv),sx,sy-3);
-}
-function creep(x,y,m){
-  const sz=m.a==3?2.6:1.3,img=art('creep_'+ARM[m.a].toLowerCase()),bob=Math.abs(Math.sin(Date.now()/110+m.max+m.y*5))*.08;
-  shade(x,y,sz*.4);
-  let barY;
-  if(img)barY=sprite(img,x,y-bob,sz)-4;
-  else{
-    const [sx,sy,k]=lift(x,y,bob),r=k*sz*.3,col=['#c9c178','#b5622e','#6b4a8f','#a51f1f'][m.a];
-    g.fillStyle='#222';g.fillRect(sx-r*.7,sy-r*.6,r*.4,r*.6);g.fillRect(sx+r*.3,sy-r*.6,r*.4,r*.6);
-    circle(g,sx,sy-r*1.3,r,col);circle(g,sx,sy-r*2.4,r*.6,col);
-    circle(g,sx-r*.22,sy-r*2.45,r*.12,'#ff4');circle(g,sx+r*.22,sy-r*2.45,r*.12,'#ff4');
-  }
-  const [bx,ly,k]=lift(x,y,sz+.35),by=barY??ly,w=k*sz*.7;
-  g.fillStyle='#000';g.fillRect(bx-w/2,by,w,4);g.fillStyle=m.st>0?'#6ef':'#2e2';g.fillRect(bx-w/2,by,w*Math.max(0,m.hp/m.max),4);
 }
 // the painted arena comes as four quarters in assets/map/, joined into one picture here.
 // Sharper quarters can be dropped in under the same names at any size.
