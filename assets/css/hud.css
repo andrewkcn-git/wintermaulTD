@@ -1,0 +1,34 @@
+/* In-game HUD: round icon buttons, stat pills and tower cards */
+#top,#panel{--b:clamp(52px,10vmin,84px)}
+#top{background:none!important;border:0!important;display:flex;align-items:center;gap:8px}
+#info{display:flex;gap:6px;align-items:center;flex-wrap:wrap;max-width:52vw}
+.pill,#board{background:#14100cd0!important;border:2px solid #c9a24b!important;border-radius:22px}
+.pill{padding:6px 14px;font-weight:800;white-space:nowrap}
+#board{border-radius:12px}
+#top button,.act{width:var(--b);height:var(--b);min-width:var(--b)!important;min-height:var(--b)!important;padding:0!important;border:0!important;font-size:0!important;background:center/contain no-repeat!important}
+#top #next{background-image:url(../assets/ui/buttons/wave.png)!important}
+#top #speed{background-image:url(../assets/ui/buttons/speed1.png)!important}
+#top #speed[data-v="2"]{background-image:url(../assets/ui/buttons/speed2.png)!important}
+#top .gear{background-image:url(../assets/ui/buttons/gear.png)!important}
+.act.upgrade{background-image:url(../assets/ui/buttons/upgrade.png)!important}
+.act.sell{background-image:url(../assets/ui/buttons/sell.png)!important}
+.act.cancel{background-image:url(../assets/ui/buttons/cancel.png)!important}
+#panel{background:#14100ccc!important;border:2px solid #c9a24b!important;border-radius:16px}
+#panel .card{display:flex;flex-direction:column;align-items:center;gap:2px;background:#2b241c;border:2px solid #8b7442;border-radius:12px;padding:4px 6px}
+.card img{width:var(--b);height:var(--b);object-fit:contain;pointer-events:none}
+.card span{font-size:clamp(12px,2vmin,20px);white-space:nowrap}
+#panel button:disabled{filter:grayscale(1) brightness(.6)}
+#settings{background:#1b1712!important;border:3px solid #c9a24b!important;border-radius:16px;font-family:Georgia,serif}
+#settings #tilt,#settings #full{display:block;margin:8px auto;min-width:200px}
+
+/* phone menu: everything sits higher and fits without scrolling */
+@media(max-height:600px){
+  html body #lobby:not(.hide){justify-content:flex-start!important;padding-top:max(2px,env(safe-area-inset-top))!important;padding-bottom:4px!important;gap:4px!important}
+  html body #lobby #logo{width:auto!important;height:34vh!important;max-height:34vh!important}
+  html body #lobby #card{margin-top:0!important;max-height:calc(100dvh - 34vh - 14px)!important;padding:4px 8px!important}
+  html body #lobby #card>*{margin:2px auto!important}
+  html body #lobby #heroes img{height:44px!important}
+  html body #lobby #card button,html body #lobby #card input{min-height:42px!important;height:42px}
+  html body #lobby #heroes button{height:auto!important;min-height:0!important}
+  html body #lobby #msg{font-size:12px;line-height:1.2}
+}
