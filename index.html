@@ -281,7 +281,7 @@ function reroute(l){const d=field(l.bl);for(const m of l.cr){if(m.air)continue;c
 function apply(e){
   const l=lanes.find(l=>l.id==e.p);if(!l)return;
   if(e.a=='t'){if(l.tw[e.c])l.tw[e.c].mode=e.k;return}
-  boom(l,{b:'build',u:'upgrade',s:'sell'}[e.a],e.c%W+1,(e.c/W|0)+1,3.6,.7);
+  boom(l,{b:'build',u:'upgrade',s:'sell'}[e.a],e.c%W+1,(e.c/W|0)+1,2.0,.7);
   if(e.a=='b'){l.tw[e.c]={k:e.k,lv:0,cd:0};quadCells(e.c).forEach(n=>l.bl[n]=e.c);reroute(l)}
   else if(l.tw[e.c]){if(e.a=='u')l.tw[e.c].lv++;else{delete l.tw[e.c];quadCells(e.c).forEach(n=>delete l.bl[n]);reroute(l)}}
 }
@@ -635,10 +635,10 @@ for(const b of document.querySelectorAll('.gear'))b.onclick=()=>$('settings').cl
 $('done').onclick=()=>$('settings').classList.add('hide');
 </script>
 <script src="js/ui.js"></script>
-<script src="js/audio/soundMap.js"></script>
-<script src="js/audio/AudioManager.js"></script>
-<script src="js/help/descriptions.js"></script>
-<script src="js/help/tooltip.js"></script>
-<script src="js/audio/hooks.js"></script>
+<script src="soundMap.js"></script>
+<script src="AudioManager.js"></script>
+<script src="descriptions.js"></script>
+<script src="tooltip.js"></script>
+<script src="hooks.js"></script>
 </body>
 </html>
