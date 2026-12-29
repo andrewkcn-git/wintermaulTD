@@ -20,3 +20,15 @@
 #panel button:disabled{filter:grayscale(1) brightness(.6)}
 #settings{background:#1b1712!important;border:3px solid #c9a24b!important;border-radius:16px;font-family:Georgia,serif}
 #settings #tilt,#settings #full{display:block;margin:8px auto;min-width:200px}
+
+/* phone menu: everything sits higher and fits without scrolling */
+@media(max-height:600px){
+  html body #lobby:not(.hide){justify-content:flex-start!important;padding-top:max(2px,env(safe-area-inset-top))!important;padding-bottom:4px!important;gap:4px!important}
+  html body #lobby #logo{width:auto!important;height:34vh!important;max-height:34vh!important}
+  html body #lobby #card{margin-top:0!important;max-height:calc(100dvh - 34vh - 14px)!important;padding:4px 8px!important}
+  html body #lobby #card>*{margin:2px auto!important}
+  html body #lobby #heroes img{height:44px!important}
+  html body #lobby #card button,html body #lobby #card input{min-height:42px!important;height:42px}
+  html body #lobby #heroes button{height:auto!important;min-height:0!important}
+  html body #lobby #msg{font-size:12px;line-height:1.2}
+}
