@@ -12,7 +12,10 @@ function onGround(n,x,y,w,h,i=0){const img=fxImg(n);if(!img)return;const q=flat(
 function drawEffects(){
   for(const l of lanes){
     const lx=l.i*G+.5,ri=R.players[l.id].race;
-    for(const f of l.fx){const a=lift(lx+f.x,f.y+.5,2),b=lift(lx+f.tx,f.ty+.5,.4),p=Math.min(1,Math.max(0,1-f.life/.2));
+    for(const f of l.fx){
+      if(f.text){const [tx,ty]=P(lx+f.x,f.y);g.font='bold 15px sans-serif';g.textAlign='center';g.lineWidth=4;g.strokeStyle='#000';g.strokeText(f.text,tx,ty-20);g.fillStyle='#ffe27a';g.fillText(f.text,tx,ty-20);continue}
+      if(f.col){const p=lift(lx+f.x,f.y+.5,2),q=lift(lx+f.tx,f.ty+.5,.4);g.strokeStyle=f.col;g.lineWidth=Math.max(2,q[2]*.18);g.globalAlpha=Math.min(1,f.life*5);g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(q[0],q[1]);g.stroke();g.globalAlpha=1;continue}
+      const a=lift(lx+f.x,f.y+.5,2),b=lift(lx+f.tx,f.ty+.5,.4),p=Math.min(1,Math.max(0,1-f.life/.2));
       frameAt('shot'+ri,0,a[0]+(b[0]-a[0])*p,a[1]+(b[1]-a[1])*p,b[2]*2.4,Math.atan2(b[1]-a[1],b[0]-a[0]))}
   }
   const now=Date.now();
@@ -29,51 +32,29 @@ function snow(){const t=Date.now()/1000;g.fillStyle='#fff9';
 // ----- hero builders -----
 const HERO=['crystal','peasant','frost','siege'],heroImgs={},heroes=new Map();
 function heroImg(n){let i=heroImgs[n];if(!i){i=heroImgs[n]=new Image();i.src='assets/heroes/'+n+'.png'}return i.complete&&i.naturalWidth?i:null}
-function heroOf(l){let h=heroes.get(l);if(!h)heroes.set(l,h={x:MID+5,y:H-28,tx:MID+5,ty:H-28,work:0,t:Date.now()});return h}
+function heroOf(l){let h=heroes.get(l);if(!h)heroes.set(l,h={x:MID+5,y:H-20,tx:MID+5,ty:H-20,work:0,t:Date.now()});return h}
 function drawHeroes(){
   const now=Date.now();
   for(const l of lanes){
     if(out(l.id))continue;
     const h=heroOf(l),dt=Math.min(.1,(now-h.t)/1000),dx=h.tx-h.x,dy=h.ty-h.y,d=Math.hypot(dx,dy);h.t=now;
     let pose='idle';
-    if(d>.1){const m=Math.min(d,30*dt);h.x+=dx/d*m;h.y+=dy/d*m;pose='walk'}
+    if(d>.1){const m=Math.min(d,24*dt);h.x+=dx/d*m;h.y+=dy/d*m;pose='walk'}
     else if(h.work>0){h.work-=dt;pose='build'}
     const img=heroImg(HERO[R.players[l.id].race]+'_'+pose);if(!img)continue;
-    const [x,y,k]=lift(l.i*G+h.x,h.y,0),w=k*6;
+    const [x,y,k]=lift(l.i*G+h.x,h.y,0),w=k*5;
     g.drawImage(img,(Math.floor(now/(pose=='idle'?260:130))%4)*160,0,160,160,x-w/2,y-w*.92,w,w);
   }
 }
-let armed=null;
 addEventListener('load',()=>{
   const css=document.createElement('style');
-  css.textContent='#heroes{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}#heroes button{padding:4px;width:84px}#heroes img{display:block;height:74px;margin:auto}#heroes .on{border:3px solid #5f5;background:#1d4a2a}#race{display:none}'
-    +'#hb{position:fixed;left:calc(8px + env(safe-area-inset-left));bottom:92px;width:72px;height:72px;padding:2px;border-radius:50%;z-index:3}#hb img{width:100%;height:100%;object-fit:contain}'
-    ;
+  css.textContent='#heroes{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}#heroes button{padding:4px;width:84px}#heroes img{display:block;height:74px;margin:auto}#heroes .on{border:3px solid #5f5;background:#1d4a2a}#race{display:none}';
   document.head.append(css);
   const el=(tag,id,parent)=>{const e=document.createElement(tag);e.id=id;parent.append(e);return e};
   const pick=document.createElement('div');pick.id='heroes';const race=$('race');race.parentNode.parentNode.insertBefore(pick,race.parentNode);
   const mark=()=>[...pick.children].forEach((b,i)=>b.classList.toggle('on',i==race.value));
   RACES.forEach((r,i)=>{const b=el('button','h'+i,pick);b.innerHTML='<img src="assets/heroes/'+HERO[i]+'.png" alt="">'+r.n;
     b.onclick=()=>{race.value=i;race.dispatchEvent(new Event('change'));mark()}});mark();
-  const hb=el('button','hb',document.body);hb.setAttribute('aria-label','Builder');
-  // the build menu itself is drawn by panel() whenever `armed` is a number
-  const close=()=>{armed=null;panel()};
-  const toggle=()=>{if(armed!==null)return close();armed=-1;sel=null;panel()};
-  hb.onclick=()=>{
-    if(armed===null){focusOn(R.order.indexOf(me),heroOf(lanes.find(l=>l.id==me)).y)}
-    toggle();
-  };
-  const up=cv.onpointerup;
-  cv.onpointerup=e=>{
-    const tap=drag&&!drag.moved;
-    const placing=tap&&armed!==null&&armed>=0;if(placing)sel=null;
-    up(e);
-    if(!sel){if(tap&&armed===-1)close();return}
-    if(sel.l.tw[sel.c])return close();
-    if(placing&&sel.l.id==me){const l=sel.l,c=sel.c;act(l,'b',c,armed);if(l.tw[c]){sel=null;panel()}}
-  };
   const applied=window.apply;
   window.apply=ev=>{applied(ev);const l=lanes.find(l=>l.id==ev.p);if(l&&(ev.a=='b'||ev.a=='u')&&l.tw[ev.c]){const h=heroOf(l);h.tx=ev.c%W+2.6;h.ty=(ev.c/W|0)+2.4;h.work=1.2}};
-  setInterval(()=>{const on=!!lanes&&!out(me)&&!over;hb.style.display=on?'':'none';if(!on&&armed!==null)close();
-    if(on){const src='assets/heroes/'+HERO[R.players[me].race]+'.png';if(hb.dataset.s!=src)hb.innerHTML='<img src="'+(hb.dataset.s=src)+'" alt="">'}},300);
 });

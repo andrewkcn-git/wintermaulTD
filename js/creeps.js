@@ -50,15 +50,18 @@ function creep(x,y,m){
     if(pose.dir=='side')file='phoenix/phoenix_fly_side';
     else{flip=false;if(pose.dir=='down')turn=Math.PI}
   }
-  const [sx,sy,k]=P(x,y),img=creepImage(file),h=k*size*1.5;
-  shade(x,y,size*.45);
-  let top=sy+k*.4-h;
+  const [sx,sy,k]=P(x,y),img=creepImage(file),h=k*size*1.25;
+  shade(x,y,size*.4);
+  // status rings: frozen, poisoned, armour broken
+  for(const [on,col] of [[m.fz>0,'#8fe8ffaa'],[m.stacks>0,'#6cff4a88'],[m.bt>0,'#ff6ab088']])if(on){g.fillStyle=col;g.beginPath();g.ellipse(sx,sy,k*size*.45,k*size*.3,0,0,7);g.fill()}
+  const up=m.air&&!(m.gt>0)?k*1.5:0;
+  let top=sy+k*.4-h-up;
   if(img){
     const fw=img.width/count,w=h*fw/img.height;
-    g.save();g.translate(sx,sy+k*.4-h/2);g.rotate(turn);if(flip)g.scale(-1,1);
+    g.save();g.translate(sx,sy+k*.4-h/2-up);g.rotate(turn);if(flip)g.scale(-1,1);
     g.drawImage(img,frame*fw,0,fw,img.height,-w/2,-h/2,w,h);g.restore();
   }
   const bw=k*Math.max(1.8,size*.8);
   g.fillStyle='#000b';g.fillRect(sx-bw/2,top-6,bw,5);
-  g.fillStyle=m.sl>0?'#6fd4ff':'#5fe04a';g.fillRect(sx-bw/2+1,top-5,(bw-2)*Math.max(0,m.hp/m.max),3);
+  g.fillStyle=m.st>0||m.fz>0?'#6fd4ff':'#5fe04a';g.fillRect(sx-bw/2+1,top-5,(bw-2)*Math.max(0,m.hp/m.max),3);
 }
