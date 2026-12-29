@@ -48,32 +48,34 @@ function drawHeroes(){
 let armed=null;
 addEventListener('load',()=>{
   const css=document.createElement('style');
-  css.textContent='#heroes{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}#heroes button{padding:4px;width:84px}#heroes img{display:block;height:74px;margin:auto}#heroes .on,#bar .on{border:3px solid #5f5;background:#1d4a2a}#race{display:none}'
+  css.textContent='#heroes{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}#heroes button{padding:4px;width:84px}#heroes img{display:block;height:74px;margin:auto}#heroes .on{border:3px solid #5f5;background:#1d4a2a}#race{display:none}'
     +'#hb{position:fixed;left:calc(8px + env(safe-area-inset-left));bottom:92px;width:72px;height:72px;padding:2px;border-radius:50%;z-index:3}#hb img{width:100%;height:100%;object-fit:contain}'
-    +'#bar{position:fixed;left:90px;right:8px;bottom:calc(6px + env(safe-area-inset-bottom));display:flex;gap:6px;justify-content:center;z-index:3}#bar button{padding:3px;min-width:64px;font-size:12px}#bar img{display:block;height:46px;margin:auto}';
+    ;
   document.head.append(css);
   const el=(tag,id,parent)=>{const e=document.createElement(tag);e.id=id;parent.append(e);return e};
   const pick=document.createElement('div');pick.id='heroes';const race=$('race');race.parentNode.parentNode.insertBefore(pick,race.parentNode);
   const mark=()=>[...pick.children].forEach((b,i)=>b.classList.toggle('on',i==race.value));
   RACES.forEach((r,i)=>{const b=el('button','h'+i,pick);b.innerHTML='<img src="assets/heroes/'+HERO[i]+'.png" alt="">'+r.n;
     b.onclick=()=>{race.value=i;race.dispatchEvent(new Event('change'));mark()}});mark();
-  const hb=el('button','hb',document.body),bar=el('div','bar',document.body);hb.setAttribute('aria-label','Builder');
-  const close=()=>{armed=null;bar.innerHTML=''};
-  const show=()=>{const p=R.players[me];bar.innerHTML='';
-    RACES[p.race].t.forEach((q,k)=>{const b=el('button','t'+k,bar);b.className=armed===k?'on':'';
-      b.innerHTML='<img src="'+portrait(p.race,k)+'" alt="">'+q[0]+' '+q[1]+'g';b.onclick=()=>{armed=k;sel=null;panel();show()}});
-    const x=el('button','tx',bar);x.textContent='✕';x.onclick=close};
-  hb.onclick=()=>{if(armed!==null)return close();armed=-1;const h=heroOf(lanes.find(l=>l.id==me));camX=R.order.indexOf(me)*G+W/2;camY=h.y;sel=null;panel();show()};
+  const hb=el('button','hb',document.body);hb.setAttribute('aria-label','Builder');
+  // the build menu itself is drawn by panel() whenever `armed` is a number
+  const close=()=>{armed=null;panel()};
+  const toggle=()=>{if(armed!==null)return close();armed=-1;sel=null;panel()};
+  hb.onclick=()=>{
+    if(armed===null){camX=R.order.indexOf(me)*G+W/2;camY=heroOf(lanes.find(l=>l.id==me)).y}
+    toggle();
+  };
   const up=cv.onpointerup;
   cv.onpointerup=e=>{
-    const placing=armed>=0&&drag&&!drag.moved;if(placing)sel=null;
+    const tap=drag&&!drag.moved;
+    const placing=tap&&armed!==null&&armed>=0;if(placing)sel=null;
     up(e);
-    if(!sel)return;
+    if(!sel){if(tap&&armed===-1)close();return}
     if(sel.l.tw[sel.c])return close();
     if(placing&&sel.l.id==me){const l=sel.l,c=sel.c;act(l,'b',c,armed);if(l.tw[c]){sel=null;panel()}}
   };
   const applied=window.apply;
-  window.apply=ev=>{applied(ev);const l=lanes.find(l=>l.id==ev.p);if(l&&ev.a!='s'&&l.tw[ev.c]){const h=heroOf(l);h.tx=ev.c%W+2.6;h.ty=(ev.c/W|0)+2.4;h.work=1.2}};
+  window.apply=ev=>{applied(ev);const l=lanes.find(l=>l.id==ev.p);if(l&&(ev.a=='b'||ev.a=='u')&&l.tw[ev.c]){const h=heroOf(l);h.tx=ev.c%W+2.6;h.ty=(ev.c/W|0)+2.4;h.work=1.2}};
   setInterval(()=>{const on=!!lanes&&!out(me)&&!over;hb.style.display=on?'':'none';if(!on&&armed!==null)close();
     if(on){const src='assets/heroes/'+HERO[R.players[me].race]+'.png';if(hb.dataset.s!=src)hb.innerHTML='<img src="'+(hb.dataset.s=src)+'" alt="">'}},300);
 });
