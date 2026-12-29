@@ -50,15 +50,15 @@ function creep(x,y,m){
     if(pose.dir=='side')file='phoenix/phoenix_fly_side';
     else{flip=false;if(pose.dir=='down')turn=Math.PI}
   }
-  const [sx,sy,k]=P(x,y),img=creepImage(file),h=k*size;
-  shade(x,y,size*.3);
+  const [sx,sy,k]=P(x,y),img=creepImage(file),h=k*size*1.5;
+  shade(x,y,size*.45);
   let top=sy+k*.4-h;
   if(img){
     const fw=img.width/count,w=h*fw/img.height;
     g.save();g.translate(sx,sy+k*.4-h/2);g.rotate(turn);if(flip)g.scale(-1,1);
     g.drawImage(img,frame*fw,0,fw,img.height,-w/2,-h/2,w,h);g.restore();
   }
-  const bw=k*Math.max(1.2,size*.55);
+  const bw=k*Math.max(1.8,size*.8);
   g.fillStyle='#000b';g.fillRect(sx-bw/2,top-6,bw,5);
   g.fillStyle=m.sl>0?'#6fd4ff':'#5fe04a';g.fillRect(sx-bw/2+1,top-5,(bw-2)*Math.max(0,m.hp/m.max),3);
 }

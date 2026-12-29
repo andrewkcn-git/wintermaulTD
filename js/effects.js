@@ -1,7 +1,7 @@
 // Visual effects. Each file in assets/fx/ is a row of square frames.
 const fxImages={},vfx=[];
 function fxImg(n){let i=fxImages[n];if(!i){i=fxImages[n]=new Image();i.src='assets/fx/'+n+'.png'}return i.complete&&i.naturalWidth?i:null}
-function boom(l,n,x,y,w,dur){if(n=='alert'){w=2;y=H-1;x=MID+.5}if(vfx.length<150)vfx.push({l,n,x,y,w,dur,t:Date.now()})}
+function boom(l,n,x,y,w,dur){if(n=='alert'){w=2;y=H-1;x=MID+.5}w*=1.5;if(vfx.length<150)vfx.push({l,n,x,y,w,dur,t:Date.now()})}
 function frameAt(n,i,x,y,w,turn=0){const img=fxImg(n);if(!img)return;const s=img.height,c=img.width/s;
   g.save();g.translate(x,y);g.rotate(turn);g.drawImage(img,(i%c)*s,0,s,s,-w/2,-w/2,w,w);g.restore()}
 // picture lying flat on the ground
@@ -9,13 +9,11 @@ function onGround(n,x,y,w,h,i=0){const img=fxImg(n);if(!img)return;const q=flat(
   if(q[2][0]<0||q[3][0]>innerWidth||q[2][1]<0||q[0][1]>innerHeight)return;
   const [a,b,,d]=q;g.save();g.transform(b[0]-a[0],b[1]-a[1],d[0]-a[0],d[1]-a[1],a[0],a[1]);
   g.globalAlpha=n=='range'?.2:n[0]=='s'?.45:1;g.drawImage(img,(i%(img.width/s))*s,0,s,s,0,0,1,1);g.restore()}
-// one square each: entrance at the top of the path, exit at the bottom
-function laneGround(lx){onGround('portal',lx+MID-.5,0,2,2,Math.floor(Date.now()/110));onGround('exit',lx+MID-.5,H-2,2,2)}
 function drawEffects(){
   for(const l of lanes){
     const lx=l.i*G+.5,ri=R.players[l.id].race;
     for(const f of l.fx){const a=lift(lx+f.x,f.y+.5,2),b=lift(lx+f.tx,f.ty+.5,.4),p=Math.min(1,Math.max(0,1-f.life/.2));
-      frameAt('shot'+ri,0,a[0]+(b[0]-a[0])*p,a[1]+(b[1]-a[1])*p,b[2]*1.6,Math.atan2(b[1]-a[1],b[0]-a[0]))}
+      frameAt('shot'+ri,0,a[0]+(b[0]-a[0])*p,a[1]+(b[1]-a[1])*p,b[2]*2.4,Math.atan2(b[1]-a[1],b[0]-a[0]))}
   }
   const now=Date.now();
   for(let i=vfx.length-1;i>=0;i--){const v=vfx[i],p=(now-v.t)/1000/v.dur;
@@ -31,17 +29,17 @@ function snow(){const t=Date.now()/1000;g.fillStyle='#fff9';
 // ----- hero builders -----
 const HERO=['crystal','peasant','frost','siege'],heroImgs={},heroes=new Map();
 function heroImg(n){let i=heroImgs[n];if(!i){i=heroImgs[n]=new Image();i.src='assets/heroes/'+n+'.png'}return i.complete&&i.naturalWidth?i:null}
-function heroOf(l){let h=heroes.get(l);if(!h)heroes.set(l,h={x:MID+3,y:H-5,tx:MID+3,ty:H-5,work:0,t:Date.now()});return h}
+function heroOf(l){let h=heroes.get(l);if(!h)heroes.set(l,h={x:MID+5,y:H-28,tx:MID+5,ty:H-28,work:0,t:Date.now()});return h}
 function drawHeroes(){
   const now=Date.now();
   for(const l of lanes){
     if(out(l.id))continue;
     const h=heroOf(l),dt=Math.min(.1,(now-h.t)/1000),dx=h.tx-h.x,dy=h.ty-h.y,d=Math.hypot(dx,dy);h.t=now;
     let pose='idle';
-    if(d>.1){const m=Math.min(d,12*dt);h.x+=dx/d*m;h.y+=dy/d*m;pose='walk'}
+    if(d>.1){const m=Math.min(d,30*dt);h.x+=dx/d*m;h.y+=dy/d*m;pose='walk'}
     else if(h.work>0){h.work-=dt;pose='build'}
     const img=heroImg(HERO[R.players[l.id].race]+'_'+pose);if(!img)continue;
-    const [x,y,k]=lift(l.i*G+h.x,h.y,0),w=k*4;
+    const [x,y,k]=lift(l.i*G+h.x,h.y,0),w=k*6;
     g.drawImage(img,(Math.floor(now/(pose=='idle'?260:130))%4)*160,0,160,160,x-w/2,y-w*.92,w,w);
   }
 }
@@ -62,7 +60,7 @@ addEventListener('load',()=>{
   const close=()=>{armed=null;panel()};
   const toggle=()=>{if(armed!==null)return close();armed=-1;sel=null;panel()};
   hb.onclick=()=>{
-    if(armed===null){camX=R.order.indexOf(me)*G+W/2;camY=heroOf(lanes.find(l=>l.id==me)).y}
+    if(armed===null){focusOn(R.order.indexOf(me),heroOf(lanes.find(l=>l.id==me)).y)}
     toggle();
   };
   const up=cv.onpointerup;

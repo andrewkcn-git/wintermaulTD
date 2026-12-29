@@ -80,6 +80,13 @@ input{user-select:text;-webkit-user-select:text}
 #corner button{min-height:48px;min-width:48px}#corner .gear{width:auto}
 @media(max-height:500px){#lobby{overflow:hidden}#logo{width:27vw!important}#card{padding:8px!important;margin-top:44px!important;max-height:calc(100vh - 56px)!important}#card>*{margin:2px!important}#heroes img{height:42px!important}#card button,#card input,#card select{min-height:48px!important}#msg{font-size:11px}}
 #settings button{min-height:48px!important;margin-top:6px!important}
+/* the lobby card always scrolls if the screen is too short; in a room, hide what is no longer needed */
+#card{overflow-y:auto!important;touch-action:pan-y;min-height:0}
+#card>*{flex:none}
+#lobby.inroom #heroes,#lobby.inroom #name,#lobby.inroom #race{display:none!important}
+#lobby.inroom #rc{font-size:24px;margin:2px}
+#start{min-width:200px}
+@media(max-height:500px){#lobby.inroom #title{display:none}#lobby{height:100vh;height:100dvh;bottom:auto}#card{max-height:calc(100dvh - 60px)!important}}
 #panel .act{font-size:0!important}
 #panel .aim{filter:brightness(.72) saturate(.75)}
 #panel .aim.on{filter:none;box-shadow:0 0 0 3px #ffe27a;border-radius:8px}
@@ -112,7 +119,7 @@ input{user-select:text;-webkit-user-select:text}
 <div id="board" class="box hide closed"></div>
 <canvas id="mini" class="box hide"></canvas>
 <div id="panel" class="box"></div>
-<div id="settings" class="box hide"><h3>Settings</h3><label><input type="checkbox" id="gridbox">Show grid squares</label><button id="tilt">80°</button><button id="leave">Leave game</button><button id="done">Done</button></div>
+<div id="settings" class="box hide"><h3>Settings</h3><label><input type="checkbox" id="gridbox">Show grid squares</label><button id="leave">Leave game</button><button id="done">Done</button></div>
 <button id="cup" aria-label="Scoreboard">🏆</button><div id="boss" class="hide">⚠ Boss next wave</div><div id="end" class="hide"><div id="endbox" class="box"></div></div><div id="guide" class="box hide">How to Play is coming in the next update. Tap How to Play again to close.</div><div id="rot">Please rotate your device</div>
 <script>
 // ===== PASTE YOUR FIREBASE KEYS HERE =====
@@ -130,7 +137,11 @@ const firebaseConfig = {
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const W=18,H=32,G=W+9,MID=W>>1,quadCells=c=>[c,c+1,c+W,c+W+1],DT=.05,WAVES=30;
+// 30 x 150 squares per lane. G only keeps the lanes' x coordinates far apart.
+const W=30,H=150,G=200,MID=W>>1,quadCells=c=>[c,c+1,c+W,c+W+1],DT=.05,WAVES=30;
+// tower reach and creep speed, scaled up for the bigger board
+const RANGE_SCALE=1.7,SPEED_SCALE=2;
+const reach=(q,lv)=>(q[3]+lv*.25)*2*RANGE_SCALE;
 // Six slots: wall, rapid, groups, anti-air, effect, ultimate.
 // name, cost, damage, range, cooldown, splash radius (-1 = hits all in range), slow, special effect
 // poison = damage per second, brk = extra damage taken, buff = extra damage for nearby towers
@@ -196,7 +207,7 @@ $('join').onclick=async()=>{
   if(res.committed&&res.snapshot.child('players/'+me).exists()){ref=r;listen()}
   else $('msg').textContent='Room not found, full, or already started.';
 };
-$('solo').onclick=()=>{R={state:'lobby',speed:1,players:{[me]:myPlayer()}};code='SOLO';$('bot').checked=true;onRoom()};
+$('solo').onclick=()=>{R={state:'lobby',speed:1,players:{[me]:myPlayer()}};code='SOLO';$('bot').checked=false;onRoom()};
 
 const humans=()=>Object.keys(R.players).filter(id=>id!='bot'&&!R.players[id].gone).sort((a,b)=>R.players[a].t-R.players[b].t);
 const isHost=()=>humans()[0]==me;
@@ -212,7 +223,7 @@ $('start').onclick=()=>{
 
 function onRoom(){
   if(R.state=='lobby'){
-    $('entry').classList.add('hide');$('room').classList.remove('hide');
+    $('entry').classList.add('hide');$('room').classList.remove('hide');$('lobby').classList.add('inroom');
     $('rc').textContent=code;
     $('who').innerHTML=humans().map(id=>esc(R.players[id].name)+' ('+RACES[R.players[id].race].n+')').join('<br>');
     for(const k of ['bot','team']){if(!isHost())$(k).checked=!!R[k];$(k).disabled=!isHost()}
@@ -253,28 +264,27 @@ function checkEnd(){
 
 // ----- mazing -----
 // thin building grid, only drawn when ticked in Settings
-let showGrid=false;try{showGrid=localStorage.getItem('grid')=='1'}catch(e){}
+let showGrid=true;try{showGrid=localStorage.getItem('grid')!='0'}catch(e){}
 function grid(lx){
   if(!showGrid)return;
-  g.lineWidth=1;g.strokeStyle='#1b466e88';g.beginPath();
+  g.lineWidth=1;g.strokeStyle='#1b466e55';g.beginPath();
   const line=(a,b)=>{g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1])};
   for(let x=0;x<=W;x++)line(P(lx+x,0),P(lx+x,H));
   for(let y=0;y<=H;y++)line(P(lx,y),P(lx+W,y));
   g.stroke();
 }
-function path(tw,from){
-  const goal=(H-1)*W+MID,open=[from],g={[from]:0},prev={};
-  const h=c=>Math.abs(c%W-MID)+H-1-(c/W|0);
-  while(open.length){
-    let b=0;for(let i=1;i<open.length;i++)if(g[open[i]]+h(open[i])<g[open[b]]+h(open[b]))b=i;
-    let c=open.splice(b,1)[0];
-    if(c==goal){const p=[c];while(c!=from)p.unshift(c=prev[c]);return p}
-    for(const n of [c+W,c%W>0?c-1:-1,c%W<W-1?c+1:-1,c-W]){
-      if(n<0||n>=W*H||tw[n]||g[n]<=g[c]+1)continue;
-      g[n]=g[c]+1;prev[n]=c;open.push(n);
-    }
-  }
-  return null;
+// steps from every free square to the exit
+function field(tw){
+  const d=new Int32Array(W*H).fill(-1),q=[(H-1)*W+MID];d[q[0]]=0;
+  for(let i=0;i<q.length;i++){const c=q[i];
+    for(const n of [c-W,c%W>0?c-1:-1,c%W<W-1?c+1:-1,c+W])if(n>=0&&n<W*H&&d[n]<0&&!tw[n]){d[n]=d[c]+1;q.push(n)}}
+  return d;
+}
+function path(tw,from,d=field(tw)){
+  if(d[from]<0)return null;
+  const p=[from];
+  for(let c=from;d[c]>0;){c=[c+W,c%W>0?c-1:-1,c%W<W-1?c+1:-1,c-W].find(n=>n>=0&&n<W*H&&d[n]==d[c]-1);p.push(c)}
+  return p;
 }
 // why a tower cannot go here (empty string = it can)
 function blockReason(l,c){
@@ -284,12 +294,12 @@ function blockReason(l,c){
   if(q.includes(MID))return 'This would seal off the lane';
   if(q.some(n=>l.bl[n]!=null))return 'Overlaps another tower';
   const t={...l.bl};q.forEach(n=>t[n]=1);
-  if(!path(t,MID))return 'This would seal off the lane';
-  const ok={};
-  return l.cr.every(m=>{const at=m.path[m.i];return !q.includes(at)&&!q.includes(Math.round(m.y)*W+Math.round(m.x))&&(ok[at]??=!!path(t,at))})?'':'A creep is in the way';
+  const d=field(t);
+  if(d[MID]<0)return 'This would seal off the lane';
+  return l.cr.every(m=>{const at=m.path[m.i];return !q.includes(at)&&!q.includes(Math.round(m.y)*W+Math.round(m.x))&&d[at]>=0})?'':'A creep is in the way';
 }
 const canBuild=(l,c)=>!blockReason(l,c);
-function reroute(l){for(const m of l.cr){const p=path(l.bl,m.path[m.i]);if(p){m.path=p;m.i=0}}}
+function reroute(l){const d=field(l.bl);for(const m of l.cr){const p=path(l.bl,m.path[m.i],d);if(p){m.path=p;m.i=0}}}
 // the ultimate starts at the strength of the old second tier, so its one upgrade reaches the old third tier
 const cost=(t,lv)=>lv?Math.round(t[1]*(t.ult?1.2:1.5)):t[1];
 function apply(e){
@@ -326,7 +336,7 @@ function step(){
     }
     l.q=l.q.filter(q=>q.left);
     for(const m of l.cr){
-      let d=m.spd*(m.st>0?1-m.sl:1)*DT;m.st-=DT;
+      let d=m.spd*SPEED_SCALE*(m.st>0?1-m.sl:1)*DT;m.st-=DT;
       while(d>0&&!m.leaked){
         const c=m.path[m.i],dx=c%W-m.x,dy=(c/W|0)-m.y,len=Math.hypot(dx,dy);
         if(len>d){m.x+=dx/len*d;m.y+=dy/len*d;break}
@@ -339,15 +349,15 @@ function step(){
     l.cr=l.cr.filter(m=>!m.leaked);
     for(const m of l.cr){if(m.pt>0){m.hp-=m.pd*DT;m.pt-=DT}else m.pd=0;if(m.bt>0)m.bt-=DT;else m.br=0}
     // banners boost towers in their range; only the strongest one counts
-    const banners=Object.entries(l.tw).filter(([,t])=>race.t[t.k][7]?.buff).map(([c,t])=>{const q=race.t[t.k];return{x:c%W+.5,y:(c/W|0)+.5,r:(q[3]+t.lv*.25)*2,v:q[7].buff+t.lv*.15}});
+    const banners=Object.entries(l.tw).filter(([,t])=>race.t[t.k][7]?.buff).map(([c,t])=>{const q=race.t[t.k];return{x:c%W+.5,y:(c/W|0)+.5,r:reach(q,t.lv),v:q[7].buff+t.lv*.15}});
     for(const c in l.tw){
-      const t=l.tw[c],[,,dmg,rg,cd,sp=0,slow=0,fx={}]=race.t[t.k],x=c%W+.5,y=(c/W|0)+.5,range=(rg+t.lv*.25)*2;
+      const t=l.tw[c],[,,dmg,rg,cd,sp=0,slow=0,fx={}]=race.t[t.k],x=c%W+.5,y=(c/W|0)+.5,range=reach(race.t[t.k],t.lv);
       if(t.k==WALL||fx.buff||(t.cd-=DT)>0)continue;
       const boost=1+Math.max(0,...banners.filter(b=>Math.hypot(b.x-x,b.y-y)<=b.r).map(b=>b.v)),power=Math.pow(2.2,t.lv)*boost;
       const near=l.cr.filter(m=>m.hp>0&&Math.hypot(m.x-x,m.y-y)<=range);
       if(!near.length)continue;
       const aim=pickTarget(near,t.mode||0,x,y);
-      const hit=sp<0?near:sp?l.cr.filter(m=>Math.hypot(m.x-aim.x,m.y-aim.y)<=sp*2):[aim];
+      const hit=sp<0?near:sp?l.cr.filter(m=>Math.hypot(m.x-aim.x,m.y-aim.y)<=sp*2*RANGE_SCALE):[aim];
       for(const m of hit){
         m.hp-=dmg*power*race.m[m.a]*(1+(m.br||0));
         if(slow){m.sl=slow;m.st=1.5}
@@ -365,7 +375,7 @@ function step(){
 // Bot: walls on every other row with alternating gaps, then upgrades
 function botTurn(){
   const l=lanes.find(l=>l.id=='bot');if(!l||!isHost()||out('bot'))return;
-  const plan=[];for(let y=4,n=0;y<=25;y+=3,n++)for(let i=0;i<8;i++)plan.push(y*W+(n%2?16-i*2:i*2));
+  const plan=[];for(let y=30,n=0;y<=130;y+=5,n++)for(let i=0;i<14;i++)plan.push(y*W+(n%2?28-i*2:i*2));
   const built=Object.keys(l.tw).length,free=plan.find(c=>!l.tw[c]&&canBuild(l,c));
   const up=Object.keys(l.tw).filter(c=>l.tw[c].lv<maxLv(l.tw[c].k)).sort((a,b)=>l.tw[a].lv-l.tw[b].lv)[0];
   if(free!=null&&(built<20||up==null||built%2))act(l,'b',free,built%5==4?3:built%3==2?2:1);
@@ -374,40 +384,70 @@ function botTurn(){
 
 // ----- drawing and touch -----
 const cv=$('cv'),g=cv.getContext('2d'),mm=$('mini'),mg=mm.getContext('2d');
-let S=40,camX=9,camY=19,drag,PITCH=80,SN=.985,CS=.174;
+let camX=0,camY=0,zoom=0,drag;
+const SN=.72;
+// size of the map picture, and where the 30 x 150 grid sits on it (measured from the grid overlay)
+const IW=2576,IH=1717,CX=1287.75,Y0=213.5,Y1=1471.5,WT=329.5,WB=693.5;
+// picture position and width of one square for lane-local square coordinates
+function toImage(u,v){
+  const w=WT*WB/(WB-v/H*(WB-WT));
+  return [CX+(u-W/2)*w/W,Y0+(Y1-Y0)*(w-WT)/(WB-WT),w/W];
+}
+const laneOf=x=>Math.round((x-W/2)/G);
+// the same point in the whole world, where the lanes' pictures sit side by side
+function worldImage(x,y){const i=laneOf(x),[ix,iy,k]=toImage(x-i*G,y);return [i*IW+ix,iy,k]}
 // snow cobblestone platform under every tower
 const padImg=new Image();padImg.src='assets/map/tower_pad.webp';
 // screen position of something h cells tall; same visual height at every camera angle
 const lift=(x,y,h)=>{const [sx,sy,k]=P(x,y);return [sx,sy-h*k*.5,k]};
-const DIST=44;
+const fitZoom=()=>Math.min(innerWidth/1150,innerHeight/560);
+const minZoom=()=>Math.min(innerWidth/IW,innerHeight/IH);
 function resize(){
   const d=devicePixelRatio||1;cv.width=innerWidth*d;cv.height=innerHeight*d;cv.style.width=innerWidth+'px';cv.style.height=innerHeight+'px';
-  g.setTransform(d,0,0,d,0,0);S=Math.max(20.4,Math.min(76.8,innerHeight*1.2/22));
+  g.setTransform(d,0,0,d,0,0);zoom=fitZoom();
 }
 addEventListener('resize',resize);resize();
-// Perspective camera: world cells (x,y,height) to screen [x,y,scale]
-function P(x,y,z=0){
-  const dy=y-camY,k=DIST*S/(DIST-dy*CS-z*SN);
-  return [innerWidth/2+(x-camX)*k,innerHeight/2+(dy*SN-z*CS)*k,k];
+// squares (x,y) to screen [x,y,size of one square]
+function P(x,y){
+  const [ix,iy,k]=worldImage(x,y);
+  return [innerWidth/2+(ix-camX)*zoom,innerHeight/2+(iy-camY)*zoom,k*zoom];
 }
 function unP(sx,sy){
-  const v=(sy-innerHeight/2)/(DIST*S),dy=v*DIST/(SN+v*CS);
-  return [camX+(sx-innerWidth/2)*(DIST-dy*CS)/(DIST*S),camY+dy];
+  const ix=camX+(sx-innerWidth/2)/zoom,iy=camY+(sy-innerHeight/2)/zoom,i=Math.floor(ix/IW);
+  const w=Math.max(WT*.6,WT+(iy-Y0)/(Y1-Y0)*(WB-WT));
+  return [i*G+W/2+(ix-i*IW-CX)*W/w,(WB-WT*WB/w)/(WB-WT)*H];
 }
-const span=()=>lanes.length*G;
-function clamp(){camX=Math.max(-4,Math.min(span()+2,camX));camY=Math.max(3,Math.min(H-2,camY))}
-function focus(i){camX=i*G+W/2;camY=H*.6;sel=null;panel()}
-$('tilt').onclick=()=>{PITCH=PITCH==80?45:80;SN=Math.sin(PITCH*Math.PI/180);CS=Math.cos(PITCH*Math.PI/180);$('tilt').textContent=PITCH+'°'};
-cv.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,cx:camX,cy:camY,moved:false};cv.setPointerCapture(e.pointerId)};
+const worldW=()=>lanes.length*IW;
+function clamp(){
+  const half=(size,max,v)=>size>=max?max/2:Math.max(size/2,Math.min(max-size/2,v));
+  camX=half(innerWidth/zoom,worldW(),camX);camY=half(innerHeight/zoom,IH,camY);
+}
+function focusOn(i,y){camX=i*IW+CX;camY=toImage(W/2,y)[1]}
+function focus(i){zoom=fitZoom();focusOn(i,H*.8);sel=null;panel()}
+function zoomBy(f,sx,sy){
+  const z=Math.max(minZoom(),Math.min(fitZoom()*3,zoom*f));
+  camX+=(sx-innerWidth/2)*(1/zoom-1/z);camY+=(sy-innerHeight/2)*(1/zoom-1/z);zoom=z;clamp();
+}
+const fingers=new Map();
+const spread=()=>{const [a,b]=[...fingers.values()];return [Math.hypot(a.x-b.x,a.y-b.y),(a.x+b.x)/2,(a.y+b.y)/2]};
+cv.onpointerdown=e=>{
+  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});cv.setPointerCapture(e.pointerId);
+  if(fingers.size==1)drag={x:e.clientX,y:e.clientY,cx:camX,cy:camY,moved:false};else drag=null;
+};
 cv.onpointermove=e=>{
+  if(!fingers.has(e.pointerId))return;
+  if(fingers.size==2){const [d0]=spread();fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});const [d,x,y]=spread();if(d0>0)zoomBy(d/d0,x,y);return}
+  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   if(Math.hypot(dx,dy)>8)drag.moved=true;
-  if(drag.moved){camX=drag.cx-dx/S;camY=drag.cy-dy/(S*SN);clamp()}
+  if(drag.moved){camX=drag.cx-dx/zoom;camY=drag.cy-dy/zoom;clamp()}
 };
-cv.onpointercancel=()=>drag=null;
+cv.onwheel=e=>{e.preventDefault();zoomBy(e.deltaY<0?1.15:1/1.15,e.clientX,e.clientY)};
+cv.onpointercancel=e=>{fingers.delete(e.pointerId);drag=null};
 cv.onpointerup=e=>{
+  fingers.delete(e.pointerId);
   if(drag&&!drag.moved&&lanes){
-    const [wx,wy]=unP(e.clientX,e.clientY),i=Math.floor(wx/G),l=lanes[i],x=wx-i*G,y=Math.floor(wy);
+    const [wx,wy]=unP(e.clientX,e.clientY),i=Math.floor((wx+G/4)/G),l=lanes[i],x=wx-i*G,y=Math.floor(wy);
     sel=null;
     if(l&&x>=0&&x<W&&y>=0&&y<H){
       const hit=l.bl[y*W+Math.floor(x)];
@@ -485,20 +525,23 @@ addEventListener('load',()=>setTimeout(()=>{
   if(v.again){$('solo').click();$('start').click()}
 },100));
 $('board').onpointerup=e=>{const r=e.target.closest('tr[data-i]');if(r)focus(+r.dataset.i)};
-// minimap: x and y in world cells, stretched to 16:9
-const mapX=()=>[-3,span()+1];
+// minimap: the lane pictures, shrunk to fit
+function miniView(){const k=Math.min(320/worldW(),180/IH);return {k,x:(320-worldW()*k)/2,y:(180-IH*k)/2}}
 function miniMap(){
-  const W2=mm.width=320,H2=mm.height=180,[a,b]=mapX(),X=x=>(x-a)/(b-a)*W2,Y=y=>y/H*H2,img=arena()||art('ground');
-  if(img)mg.drawImage(img,0,0,W2,H2);mg.fillStyle='#04182e80';mg.fillRect(0,0,W2,H2);
-  for(const l of lanes){const lx=l.i*G,race=RACES[R.players[l.id].race];
-    mg.fillStyle=out(l.id)?'#4448':l.id==me?'#7cc4ee66':'#cfe8ff33';mg.fillRect(X(lx),0,X(W)-X(0),H2);
-    mg.fillStyle=race.c;for(const c in l.tw)mg.fillRect(X(lx+c%W),Y(c/W|0),X(2)-X(0),Y(2));
-    for(const m of l.cr)circle(mg,X(lx+m.x+.5),Y(m.y+.5),3,'#f22')}
-  const x0=unP(0,innerHeight/2)[0],x1=unP(innerWidth,innerHeight/2)[0],y0=unP(innerWidth/2,0)[1],y1=unP(innerWidth/2,innerHeight)[1];
-  mg.strokeStyle='#fff';mg.lineWidth=3;const cx=v=>Math.max(2,Math.min(W2-2,X(v))),cy=v=>Math.max(2,Math.min(H2-2,Y(v)));
-  mg.strokeRect(cx(x0),cy(y0),cx(x1)-cx(x0),cy(y1)-cy(y0));
+  mm.width=320;mm.height=180;
+  const {k,x,y}=miniView(),X=v=>x+v*k,Y=v=>y+v*k;
+  const dot=(cx,cy)=>{const [ix,iy]=worldImage(cx,cy);return [X(ix),Y(iy)]};
+  for(const l of lanes){
+    const lx=l.i*G,race=RACES[R.players[l.id].race];
+    if(mapImg.complete)mg.drawImage(mapImg,X(l.i*IW),Y(0),IW*k,IH*k);
+    if(out(l.id)){mg.fillStyle='#0009';mg.fillRect(X(l.i*IW),Y(0),IW*k,IH*k)}
+    mg.fillStyle=race.c;for(const c in l.tw){const [px,py]=dot(lx+c%W+1,(c/W|0)+1);mg.fillRect(px-2,py-2,4,4)}
+    for(const m of l.cr){const [px,py]=dot(lx+m.x+.5,m.y+.5);circle(mg,px,py,3,'#f22')}
+  }
+  mg.strokeStyle='#fff';mg.lineWidth=2;
+  mg.strokeRect(X(camX-innerWidth/2/zoom),Y(camY-innerHeight/2/zoom),innerWidth/zoom*k,innerHeight/zoom*k);
 }
-function mapMove(e){const q=mm.getBoundingClientRect(),[a,b]=mapX();camX=a+(e.clientX-q.left)/q.width*(b-a);camY=(e.clientY-q.top)/q.height*H;clamp()}
+function mapMove(e){const q=mm.getBoundingClientRect(),{k,x,y}=miniView();camX=((e.clientX-q.left)*320/q.width-x)/k;camY=((e.clientY-q.top)*180/q.height-y)/k;clamp()}
 mm.onpointerdown=e=>{mm.setPointerCapture(e.pointerId);mapMove(e)};
 mm.onpointermove=e=>{if(mm.hasPointerCapture(e.pointerId))mapMove(e)};
 $('speed').onclick=()=>write({speed:R.speed==1?2:1});
@@ -513,29 +556,14 @@ function skin(img,a,b,d,u=0,v=0,n=1){const w=img.width/n,h=img.height/n;g.save()
 const flat=(x,y,w,h,z=0)=>[P(x,y,z),P(x+w,y,z),P(x+w,y+h,z),P(x,y+h,z)];
 function sprite(img,x,y,size){const [sx,sy,k]=P(x,y),w=size*k/.8,h=w*img.height/img.width,top=sy-h+w*.2;g.drawImage(img,sx-w/2,top,w,h);return top}
 function shade(x,y,r){const [sx,sy,k]=P(x,y);g.fillStyle='#0207';g.beginPath();g.ellipse(sx+r*k*.3,sy,r*k,r*k*SN,0,0,7);g.fill()}
-// repeatable random number 0..1 for scenery
-const rnd=(a,b)=>{const v=Math.sin(a*127.1+b*311.7)*43758.5453;return v-Math.floor(v)};
-// shrink big art once, smoothly, so it does not look grainy when drawn small
-const smalls={};
-function small(n,w){const i=art(n);if(!i)return null;if(!smalls[n]){const c=smalls[n]=document.createElement('canvas');c.width=w;c.height=w*i.height/i.width;const q=c.getContext('2d');q.imageSmoothingQuality='high';q.drawImage(i,0,0,c.width,c.height)}return smalls[n]}
-// map art in assets/map/, shrunk once so it does not look grainy
-const pics={};
-function pic(f,w){let o=pics[f];if(!o){o=pics[f]={i:new Image()};o.i.onload=()=>{const c=o.c=document.createElement('canvas');c.width=Math.min(w||o.i.width,o.i.width);c.height=c.width*o.i.height/o.i.width;const q=c.getContext('2d');q.imageSmoothingQuality='high';q.drawImage(o.i,0,0,c.width,c.height)};o.i.onerror=()=>{o.i.onerror=null;o.i.src=f};o.i.src='assets/map/'+f}return o.c}
-// rocky wall between lanes, repeated top to bottom
-function ridge(x){
-  const img=pic('cliff_wall.png')||art('cliff');
-  quad(flat(x+.3,-4,1.4,H+8),'#17293a');
-  if(!img)return;
-  const hh=2.6*img.height/img.width;
-  for(let y=-4;y<H+4;y+=hh){const q=flat(x-.3,y,2.6,hh*.97);if(q[3][1]>0&&q[0][1]<innerHeight)skin(img,q[0],q[1],q[3])}
-}
+const mapImg=new Image();mapImg.src='assets/map/winter_lane.jpg';
 function tower(x,y,t,ri){
   const race=RACES[ri],col=race.c,h=.45+t.k*.08+t.lv*.15,img=art('towers/'+towerFile(ri,t.k));
   // wall art has its own round base: centre it on the 2x2 footprint, with no health bar
   if(t.k==WALL){if(img){const [sx,sy,k]=P(x,y),w=k*2.3,ht=w*img.height/img.width;g.drawImage(img,sx-w/2,sy-ht+w*.42,w,ht)}return}
-  shade(x,y,.75);
+  shade(x,y,.9);
   let barY;
-  if(img)barY=sprite(img,x,y+.2,1.6+t.lv*.14)-4;
+  if(img)barY=sprite(img,x,y+.2,2.1+t.lv*.2)-4;
   else{
     const [sx,sy,k]=lift(x,y,.3),top=lift(x,y,.3+h)[1],r=k*.52;
     if(ri==0||ri==2){
@@ -551,49 +579,12 @@ function tower(x,y,t,ri){
   const [sx,py,k]=lift(x,y,h+1.5),sy=barY??py;g.fillStyle='#000';g.fillRect(sx-k*.8,sy,k*1.6,4);g.fillStyle='#1fd51f';g.fillRect(sx-k*.8+1,sy+1,k*1.6-2,2);
   g.fillStyle='#ffe27a';g.font='bold '+k*.44+'px sans-serif';g.textAlign='center';g.fillText('★'.repeat(t.lv),sx,sy-3);
 }
-// the painted arena comes as four quarters in assets/map/, joined into one picture here.
-// Sharper quarters can be dropped in under the same names at any size.
-// Positions are in master picture pixels (1679 x 937): lane centres at x 645 and 1019, lanes start at y 200.
-const MW=1679,MH=937,LX=645,RX=1019,TOP=200,PX=(RX-LX)/G,PY=13,MIDX=(LX+RX)/2,HALF=(RX-LX)/2;
-let arenaPic;
-function arena(){
-  if(arenaPic)return arenaPic;
-  const q=['top_left','top_right','bottom_left','bottom_right'].map(n=>pic('arena_'+n+'.jpg'));
-  if(!q.every(Boolean))return;
-  const k=Math.min(2.4,Math.max(1,q[0].width/839)),c=document.createElement('canvas');
-  c.width=Math.round(MW*k);c.height=Math.round(MH*k);
-  const t=c.getContext('2d'),cx=Math.round(839*k),cy=Math.round(468*k);
-  t.imageSmoothingQuality='high';
-  t.drawImage(q[0],0,0,cx,cy);t.drawImage(q[1],cx,0,c.width-cx,cy);
-  t.drawImage(q[2],0,cy,cx,c.height-cy);t.drawImage(q[3],cx,cy,c.width-cx,c.height-cy);
-  return arenaPic=c;
-}
-function backdrop(img,x0,x1,wx){
-  const r=img.width/MW,cw=4*PX;
-  for(let x=x0;x<x1;x+=cw)for(let y=0;y<MH;y+=4*PY){
-    const w=Math.min(cw,x1-x),h=Math.min(4*PY,MH-y),q=flat(wx+(x-x0)/PX,(y-TOP)/PY,w/PX,h/PY);
-    if(Math.max(q[1][0],q[2][0])<0||Math.min(q[0][0],q[3][0])>innerWidth||q[2][1]<0||q[0][1]>innerHeight)continue;
-    // average both edges of the perspective shape, and overlap neighbours by a few pixels so no seams show
-    const ax=(q[1][0]-q[0][0]+q[2][0]-q[3][0])/2,ay=(q[1][1]-q[0][1]+q[2][1]-q[3][1])/2,
-      bx=(q[3][0]-q[0][0]+q[2][0]-q[1][0])/2,by=(q[3][1]-q[0][1]+q[2][1]-q[1][1])/2,
-      mx=(q[0][0]+q[1][0]+q[2][0]+q[3][0])/4,my=(q[0][1]+q[1][1]+q[2][1]+q[3][1])/4,pad=4,u=pad/w,v=pad/h;
-    g.save();g.transform(ax,ay,bx,by,mx-(ax+bx)/2,my-(ay+by)/2);
-    g.drawImage(img,(x-pad)*r,(y-pad)*r,(w+2*pad)*r,(h+2*pad)*r,-u,-v,1+2*u,1+2*v);g.restore();
-  }
-}
-function snowField(){
-  const gr=art('ground');if(!gr)return;
-  for(let x=-18;x<span()+18;x+=4)for(let y=-8;y<H+8;y+=4){const q=flat(x,y,4.03,4.03);
-    if(q[2][0]<0||q[3][0]>innerWidth||q[2][1]<0||q[0][1]>innerHeight)continue;
-    skin(gr,q[0],q[1],q[3]);quad(q,x>=0&&x<span()&&((x%G)+G)%G<W-2?'#0b3f7a80':'#04182ecc')}
-  for(const l of lanes){ridge(l.i*G-2);ridge(l.i*G+W)}
-  const tree=art('tree');if(tree)for(let y=-2;y<H+4;y+=4)for(let i=0;i<=lanes.length;i++)for(const dx of [-6.5,-4])sprite(tree,i*G+dx+rnd(i,y+dx)-.5,y+rnd(y,dx)*2,3.4);
-}
 function battlefield(){
-  const img=arena();if(!img){snowField();return}
-  lanes.forEach((l,i)=>{const c=i%2?RX:LX;backdrop(img,c-HALF,c+HALF,i*G+W/2-HALF/PX)});
-  backdrop(img,0,LX-HALF,W/2-LX/PX);
-  backdrop(img,RX+HALF,MW,(lanes.length-1)*G+W/2+HALF/PX);
+  if(!mapImg.complete||!mapImg.naturalWidth)return;
+  for(const l of lanes){
+    const x=innerWidth/2+(l.i*IW-camX)*zoom,y=innerHeight/2-camY*zoom;
+    if(x<innerWidth&&x+IW*zoom>0)g.drawImage(mapImg,x,y,IW*zoom+1,IH*zoom);
+  }
 }
 function draw(){
   g.fillStyle='#04101c';g.fillRect(0,0,innerWidth,innerHeight);
@@ -601,7 +592,7 @@ function draw(){
   const objs=[],add=(y,f)=>objs.push([y,f]);
   for(const l of lanes){
     const lx=l.i*G,ri=R.players[l.id].race,race=RACES[ri];
-    grid(lx);laneGround(lx);
+    grid(lx);
     // drawn slightly larger than the 2x2 footprint so neighbouring platforms join up
     for(const c in l.tw){if(l.tw[c].k==WALL)continue;const q=flat(lx+c%W-.15,(c/W|0)-.15,2.3,2.52);if(padImg.complete)skin(padImg,q[0],q[1],q[3])}
     for(const c in l.tw){const x=lx+c%W+1,y=(c/W|0)+1;add(y,()=>tower(x,y,l.tw[c],ri))}
@@ -614,7 +605,7 @@ function draw(){
     onGround(sel.bad?'sel_bad':'sel_ok',lx+x,y,2,2);
     g.strokeStyle=sel.bad?'#ff3b3b':'#3f3';loop(flat(lx+x,y,2,2));
     if(sel.bad){quad(flat(lx+x,y,2,2),'#ff202066');const [tx,ty]=P(lx+x+1,y);g.font='bold 14px sans-serif';g.textAlign='center';g.lineWidth=4;g.strokeStyle='#000';g.strokeText(sel.bad,tx,ty-8);g.fillStyle='#ff8a8a';g.fillText(sel.bad,tx,ty-8);g.lineWidth=2;g.strokeStyle='#ff3b3b'}
-    if(t&&t.k!=WALL){const r=RACES[R.players[sel.l.id].race].t[t.k][3]*2+t.lv*.5;onGround('range',lx+x+1-r,y+1-r,r*2,r*2);loop([...Array(40)].map((_,i)=>P(lx+x+1+Math.cos(i/6.366)*r,y+1+Math.sin(i/6.366)*r)))}
+    if(t&&t.k!=WALL){const r=reach(RACES[R.players[sel.l.id].race].t[t.k],t.lv);onGround('range',lx+x+1-r,y+1-r,r*2,r*2);loop([...Array(40)].map((_,i)=>P(lx+x+1+Math.cos(i/6.366)*r,y+1+Math.sin(i/6.366)*r)))}
   }
   miniMap();
 }
