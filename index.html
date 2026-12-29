@@ -11,6 +11,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="css/hud.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Nunito:wght@500;800&display=swap">
+<link rel="stylesheet" href="css/theme.css">
 <script src="js/towers.js"></script>
 <script src="js/creeps.js"></script>
 <script src="js/combat.js"></script>
@@ -121,7 +123,7 @@ input{user-select:text;-webkit-user-select:text}
 <div id="board" class="box hide closed"></div>
 <canvas id="mini" class="box hide"></canvas>
 <div id="panel" class="box"></div>
-<div id="settings" class="box hide"><h3>Settings</h3><label><input type="checkbox" id="gridbox">Show grid squares</label><button id="leave">Leave game</button><button id="done">Done</button></div>
+<div id="settings" class="box hide"><h3>Settings</h3><label><input type="checkbox" id="gridbox">Show grid squares</label><label>Master <input type="range" min="0" max="1" step="0.05" data-vol="master"></label><label>Effects <input type="range" min="0" max="1" step="0.05" data-vol="sfx"></label><label>Ambience <input type="range" min="0" max="1" step="0.05" data-vol="ambient"></label><label><input type="checkbox" data-vol="muted">Mute all</label><p>Hold any button to see what it does.</p><button id="leave">Leave game</button><button id="done">Done</button></div>
 <button id="cup" aria-label="Scoreboard">🏆</button><div id="boss" class="hide">⚠ Boss next wave</div><div id="end" class="hide"><div id="endbox" class="box"></div></div><div id="guide" class="box hide">How to Play is coming in the next update. Tap How to Play again to close.</div><div id="rot">Please rotate your device</div>
 <script>
 // ===== PASTE YOUR FIREBASE KEYS HERE =====
@@ -415,20 +417,22 @@ cv.onpointerup=e=>{
 };
 let panelKey='';
 // tower pictures: your crystal art, the older portraits for other races
-function button(text,fn,disabled,cls){const b=document.createElement('button');b.innerHTML=text;b.className=cls||'';b.setAttribute('aria-label',text);b.disabled=disabled;b.onclick=fn;$('panel').append(b)}
+function button(text,fn,disabled,cls){const b=document.createElement('button');b.innerHTML=text;b.className=cls||'';b.setAttribute('aria-label',text);b.setAttribute('aria-disabled',!!disabled);b.onclick=()=>{if(disabled){WM.audio.play('ui.denied');return}fn()};$('panel').append(b)}
 function panel(){
   if(sel&&!sel.l.tw[sel.c])sel=null;
   const t=sel&&sel.l.tw[sel.c],own=sel&&sel.l.id==me&&!out(me),p=sel&&R.players[sel.l.id];
-  const key=sel?[sel.l.id,sel.c,t.k,t.lv,t.mode,own,p.gold].join():'';
+  const key=sel?[sel.l.id,sel.c,t.k,t.lv,t.mode,own,t.lv<maxLv(t.k)&&p.gold<cost(RACES[p.race].t[t.k],t.lv+1)].join():'';
   if(key==panelKey)return;panelKey=key;$('panel').innerHTML='';
   if(!sel)return;
   const q=RACES[p.race].t[t.k];
   if(own){
     if(t.lv<maxLv(t.k)){
       button('Upgrade',()=>{act(sel.l,'u',sel.c);panel()},p.gold<cost(q,t.lv+1),'act upgrade');
+      $('panel').lastChild.dataset.cost=cost(q,t.lv+1);
       const c=document.createElement('span');c.textContent=cost(q,t.lv+1)+'g';$('panel').append(c);
     }
     button('Sell',()=>{act(sel.l,'s',sel.c);sel=null;panel()},false,'act sell');
+    {let v=0;for(let i=0;i<=t.lv;i++)v+=cost(q,i);$('panel').lastChild.dataset.text='Remove this tower and get '+Math.floor(v*.7)+' gold back (70%).';$('panel').lastChild.dataset.title='Sell'}
     if(!['wall','banner','obelisk'].includes(q.kind))MODES.forEach((m,k)=>{
       button(m.n,()=>{act(sel.l,'t',sel.c,k);panel()},false,'act aim '+m.id+((t.mode||0)==k?' on':''));
       $('panel').lastChild.title=m.n;$('panel').lastChild.setAttribute('aria-pressed',(t.mode||0)==k);
@@ -631,5 +635,10 @@ for(const b of document.querySelectorAll('.gear'))b.onclick=()=>$('settings').cl
 $('done').onclick=()=>$('settings').classList.add('hide');
 </script>
 <script src="js/ui.js"></script>
+<script src="js/audio/soundMap.js"></script>
+<script src="js/audio/AudioManager.js"></script>
+<script src="js/help/descriptions.js"></script>
+<script src="js/help/tooltip.js"></script>
+<script src="js/audio/hooks.js"></script>
 </body>
 </html>
