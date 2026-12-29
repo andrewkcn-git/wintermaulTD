@@ -12,6 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="css/hud.css">
 <script src="js/creeps.js"></script>
+<script src="js/effects.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
@@ -242,6 +243,7 @@ function reroute(l){for(const m of l.cr){const p=path(l.bl,m.path[m.i]);if(p){m.
 const cost=(t,lv)=>{const c=t[1];return lv?Math.round(c*(lv==1?1.5:3)):c};
 function apply(e){
   const l=lanes.find(l=>l.id==e.p);if(!l)return;
+  boom(l,{b:'build',u:'upgrade',s:'sell'}[e.a],e.c%W+1,(e.c/W|0)+1,3.6,.7);
   if(e.a=='b'){l.tw[e.c]={k:e.k,lv:0,cd:0};quadCells(e.c).forEach(n=>l.bl[n]=e.c);reroute(l)}
   else if(l.tw[e.c]){if(e.a=='u')l.tw[e.c].lv++;else{delete l.tw[e.c];quadCells(e.c).forEach(n=>delete l.bl[n]);reroute(l)}}
 }
@@ -278,6 +280,7 @@ function step(){
         m.x+=dx;m.y+=dy;d-=len;
         if(m.i<m.path.length-1)m.i++;else m.leaked=true;
       }
+      if(m.leaked)boom(l,'alert',MID+1,H-1,6,.7);
       if(m.leaked&&mine(l.id))p.leak+=m.a==3?5:1;
     }
     l.cr=l.cr.filter(m=>!m.leaked);
@@ -289,10 +292,10 @@ function step(){
       const aim=near.reduce((a,b)=>b.path.length-b.i<a.path.length-a.i?b:a);
       const hit=sp<0?near:sp?l.cr.filter(m=>Math.hypot(m.x-aim.x,m.y-aim.y)<=sp*2):[aim];
       for(const m of hit){m.hp-=dmg*Math.pow(2.2,t.lv)*race.m[m.a];if(slow){m.sl=slow;m.st=1.5}}
-      t.cd=cd;l.fx.push({x,y,tx:aim.x,ty:aim.y,sp,life:.1});
+      t.cd=cd;l.fx.push({x,y,tx:aim.x,ty:aim.y,sp,life:.2});
     }
-    l.cr=l.cr.filter(m=>{if(m.hp>0)return true;if(mine(l.id)){p.kills++;p.gold+=m.gold}return false});
-    l.fx=l.fx.filter(f=>(f.life-=DT)>0);
+    l.cr=l.cr.filter(m=>{if(m.hp>0)return true;boom(l,'die'+m.a,m.x+.5,m.y+.5,m.a==3?5:2.4,.55);if(mine(l.id))boom(l,'coin',m.x+.5,m.y,2,.6);if(mine(l.id)){p.kills++;p.gold+=m.gold}return false});
+    l.fx=l.fx.filter(f=>{if((f.life-=DT)>0)return true;boom(l,'hit'+p.race,f.tx+.5,f.ty+.5,f.sp?Math.max(3,f.sp*3):1.8,.3);return false});
     if(mine(l.id)&&lastWave==WAVES&&!l.q.length&&!l.cr.length)p.done=true;
   }
   checkEnd();
@@ -355,7 +358,7 @@ cv.onpointerup=e=>{
 };
 let panelKey='';
 // tower pictures: your crystal art, the older portraits for other races
-const portrait=(race,k)=>race==0?'assets/tower_crystal_'+(k+1)+'.png':'assets/ui/portraits/'+['p0','p1','p2','p3','ptesla'][k%5]+'.png';
+const portrait=(race,k)=>'assets/tower_'+RACES[race].n.toLowerCase()+'_'+(k+1)+'.png';
 const card=(race,k,name,note)=>`<img src="${portrait(race,k)}" alt=""><span>${name}</span><span>${note}</span>`;
 function button(text,fn,disabled,cls){const b=document.createElement('button');b.innerHTML=text;b.className=cls||'';if(cls&&cls.startsWith('act'))b.setAttribute('aria-label',text);b.disabled=disabled;b.onclick=fn;$('panel').append(b)}
 function panel(){
@@ -410,7 +413,7 @@ const pics={};
 function pic(f,w){let o=pics[f];if(!o){o=pics[f]={i:new Image()};o.i.onload=()=>{const c=o.c=document.createElement('canvas');c.width=Math.min(w||o.i.width,o.i.width);c.height=c.width*o.i.height/o.i.width;const q=c.getContext('2d');q.imageSmoothingQuality='high';q.drawImage(o.i,0,0,c.width,c.height)};o.i.onerror=()=>{o.i.onerror=null;o.i.src=f};o.i.src='assets/map/'+f}return o.c}
 // rocky wall between lanes, repeated top to bottom
 function ridge(x){
-  const img=pic('cliff_wall.png');
+  const img=pic('cliff_wall.png')||art('cliff');
   quad(flat(x+.3,-4,1.4,H+8),'#17293a');
   if(!img)return;
   const hh=2.6*img.height/img.width;
@@ -480,8 +483,16 @@ function backdrop(img,x0,x1,wx){
     g.drawImage(img,(x-pad)*r,(y-pad)*r,(w+2*pad)*r,(h+2*pad)*r,-u,-v,1+2*u,1+2*v);g.restore();
   }
 }
+function snowField(){
+  const gr=art('ground');if(!gr)return;
+  for(let x=-18;x<span()+18;x+=4)for(let y=-8;y<H+8;y+=4){const q=flat(x,y,4.03,4.03);
+    if(q[2][0]<0||q[3][0]>innerWidth||q[2][1]<0||q[0][1]>innerHeight)continue;
+    skin(gr,q[0],q[1],q[3]);quad(q,x>=0&&x<span()&&((x%G)+G)%G<W-2?'#0b3f7a80':'#04182ecc')}
+  for(const l of lanes){ridge(l.i*G-2);ridge(l.i*G+W)}
+  const tree=art('tree');if(tree)for(let y=-2;y<H+4;y+=4)for(let i=0;i<=lanes.length;i++)for(const dx of [-6.5,-4])sprite(tree,i*G+dx+rnd(i,y+dx)-.5,y+rnd(y,dx)*2,3.4);
+}
 function battlefield(){
-  const img=arena();if(!img)return;
+  const img=arena();if(!img){snowField();return}
   lanes.forEach((l,i)=>{const c=i%2?RX:LX;backdrop(img,c-HALF,c+HALF,i*G+W/2-HALF/PX)});
   backdrop(img,0,LX-HALF,W/2-LX/PX);
   backdrop(img,RX+HALF,MW,(lanes.length-1)*G+W/2+HALF/PX);
@@ -493,7 +504,7 @@ function draw(){
   const mw=mm.width/lanes.length,objs=[],add=(y,f)=>objs.push([y,f]);
   for(const l of lanes){
     const lx=l.i*G,ri=R.players[l.id].race,race=RACES[ri];
-    grid(lx);
+    grid(lx);laneGround(lx);
     // drawn slightly larger than the 2x2 footprint so neighbouring platforms join up
     for(const c in l.tw){const q=flat(lx+c%W-.15,(c/W|0)-.15,2.3,2.52);if(padImg.complete)skin(padImg,q[0],q[1],q[3])}
     for(const c in l.tw){const x=lx+c%W+1,y=(c/W|0)+1;add(y,()=>tower(x,y,l.tw[c],ri))}
@@ -504,17 +515,14 @@ function draw(){
     for(const m of l.cr)circle(mg,mx+2+(m.x+.5)*(mw-4)/W,m.y*2+1,1.5,'#f33');
   }
   objs.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]());
-  g.lineWidth=2;
-  for(const l of lanes){
-    const lx=l.i*G+.5;g.strokeStyle=RACES[R.players[l.id].race].c;
-    for(const f of l.fx){const a=lift(lx+f.x,f.y+.5,2),b=lift(lx+f.tx,f.ty+.5,.4);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();circle(g,b[0],b[1],b[2]*(f.sp?.3:.1),g.strokeStyle)}
-  }
+  drawEffects();g.lineWidth=2;
   mg.strokeStyle='#fff';mg.strokeRect((camX-innerWidth/S/2)/span()*mm.width,0,innerWidth/S/span()*mm.width,64);
   if(sel){
     const lx=sel.l.i*G,x=sel.c%W,y=sel.c/W|0,t=sel.l.tw[sel.c],loop=pts=>{g.beginPath();pts.forEach(p=>g.lineTo(p[0],p[1]));g.closePath();g.stroke()};
+    onGround(sel.bad?'sel_bad':'sel_ok',lx+x,y,2,2);
     g.strokeStyle=sel.bad?'#ff3b3b':'#3f3';loop(flat(lx+x,y,2,2));
     if(sel.bad){quad(flat(lx+x,y,2,2),'#ff202066');const [tx,ty]=P(lx+x+1,y);g.font='bold 14px sans-serif';g.textAlign='center';g.lineWidth=4;g.strokeStyle='#000';g.strokeText(sel.bad,tx,ty-8);g.fillStyle='#ff8a8a';g.fillText(sel.bad,tx,ty-8);g.lineWidth=2;g.strokeStyle='#ff3b3b'}
-    if(t){const r=RACES[R.players[sel.l.id].race].t[t.k][3]*2+t.lv*.5;loop([...Array(40)].map((_,i)=>P(lx+x+1+Math.cos(i/6.366)*r,y+1+Math.sin(i/6.366)*r)))}
+    if(t){const r=RACES[R.players[sel.l.id].race].t[t.k][3]*2+t.lv*.5;onGround('range',lx+x+1-r,y+1-r,r*2,r*2);loop([...Array(40)].map((_,i)=>P(lx+x+1+Math.cos(i/6.366)*r,y+1+Math.sin(i/6.366)*r)))}
   }
 }
 

@@ -1,9 +1,6 @@
-// network first, so a new upload shows up straight away; cache is the offline backup
-const C='frostlane-v1';
+const C='wm-v1';
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil(clients.claim()));
-self.addEventListener('fetch',e=>{
-  const r=e.request;
-  if(r.method!='GET'||new URL(r.url).origin!=location.origin)return;
-  e.respondWith(fetch(r).then(res=>{if(res.ok){const copy=res.clone();caches.open(C).then(c=>c.put(r,copy))}return res}).catch(()=>caches.match(r)));
-});
+// network first so updates arrive; saved copy when offline
+self.addEventListener('fetch',e=>{const r=e.request;if(r.method!='GET'||new URL(r.url).origin!=location.origin)return;
+  e.respondWith(fetch(r).then(x=>{if(x.ok){const y=x.clone();caches.open(C).then(c=>c.put(r,y))}return x}).catch(()=>caches.match(r)))});

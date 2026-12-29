@@ -14,11 +14,12 @@ for(const n of ['frost','fire','void','nature','holy'])CREEPS['lord_'+n]=['lords
 for(const n of ['frost','magma','void'])CREEPS['dragon_'+n]=['bosses/dragon_'+n,7,4.6,{down:[0],up:[4],side:[6]}];
 CREEPS.phoenix=['phoenix/phoenix_fly_up',6,3.8];
 
+for(const [n,h] of [['archer',2.2],['zombie',2.1],['abomination',3],['lich',2.8],['banshee',2.4],['brute',2.6],['bat',1.8],['spider',1.7]])CREEPS[n]=['undead/'+n,12,h];
 // who appears, in wave order, for each armour type (light, medium, heavy, boss)
 const ROSTER=[
-  ['skeleton','ghoul','wolf','wyvern_shadow','hound','wyvern_frost','wyvern_fire','wyvern_spectral'],
-  ['wraith','shaman','wyvern_void','warlock','golem_moss','lord_nature','golem_forest','lord_holy'],
-  ['knight','rider','golem_frost','golem_magma','golem_void','lord_frost','lord_fire','lord_void'],
+  ['skeleton','ghoul','spider','bat','zombie','archer','wolf','wyvern_shadow','hound','wyvern_frost','wyvern_fire','wyvern_spectral'],
+  ['wraith','shaman','banshee','lich','wyvern_void','warlock','golem_moss','lord_nature','golem_forest','lord_holy'],
+  ['knight','rider','brute','abomination','golem_frost','golem_magma','golem_void','lord_frost','lord_fire','lord_void'],
   ['lord_frost','dragon_frost','phoenix','dragon_magma','lord_void','dragon_void']
 ];
 function creepKind(wave,type){
