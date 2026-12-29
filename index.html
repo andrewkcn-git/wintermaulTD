@@ -502,13 +502,37 @@ const flat=(x,y,w,h,z=0)=>[P(x,y,z),P(x+w,y,z),P(x+w,y+h,z),P(x,y+h,z)];
 function sprite(img,x,y,size){const [sx,sy,k]=P(x,y),w=size*k/.8,h=w*img.height/img.width,top=sy-h+w*.2;g.drawImage(img,sx-w/2,top,w,h);return top}
 function shade(x,y,r){const [sx,sy,k]=P(x,y);g.fillStyle='#0207';g.beginPath();g.ellipse(sx+r*k*.3,sy,r*k,r*k*SN,0,0,7);g.fill()}
 const mapImg=new Image();mapImg.src='assets/map/winter_lane.jpg';
+// glowing outline around upgraded towers: silver for tier 2, gold for tier 3 (made once per picture)
+const RIM=['','#dfe8f2','#ffd21f'],rims={};
+function rim(img,x,y,size,lv){
+  const key=img.src+lv,p=10;
+  let c=rims[key];
+  if(!c){
+    const flatShape=document.createElement('canvas');flatShape.width=img.width;flatShape.height=img.height;
+    const f=flatShape.getContext('2d');f.drawImage(img,0,0);f.globalCompositeOperation='source-in';f.fillStyle=RIM[lv];f.fillRect(0,0,img.width,img.height);
+    c=rims[key]=document.createElement('canvas');c.width=img.width+p*2;c.height=img.height+p*2;
+    const o=c.getContext('2d');
+    // a dark edge first, so silver still shows against snow
+    const edge=document.createElement('canvas');edge.width=img.width;edge.height=img.height;
+    const e=edge.getContext('2d');e.drawImage(flatShape,0,0);e.globalCompositeOperation='source-in';e.fillStyle='#16283c';e.fillRect(0,0,img.width,img.height);
+    for(let a=0;a<12;a++)o.drawImage(edge,p+Math.cos(a*Math.PI/6)*9,p+Math.sin(a*Math.PI/6)*9);
+    o.shadowColor=RIM[lv];o.shadowBlur=6;
+    for(let a=0;a<12;a++)o.drawImage(flatShape,p+Math.cos(a*Math.PI/6)*6,p+Math.sin(a*Math.PI/6)*6);
+  }
+  const [sx,sy,k]=P(x,y),w=size*k/.8,s=w/img.width,top=sy-w*img.height/img.width+w*.2;
+  g.drawImage(c,sx-w/2-p*s,top-p*s,c.width*s,c.height*s);
+}
 function tower(x,y,t,ri){
   const race=RACES[ri],col=race.c,h=.45+t.k*.08+t.lv*.15,img=art('towers/'+towerFile(ri,t.k));
   // wall art has its own round base: centre it on the 2x2 footprint, with no health bar
   if(t.k==WALL){if(img){const [sx,sy,k]=P(x,y),w=k*2.3,ht=w*img.height/img.width;g.drawImage(img,sx-w/2,sy-ht+w*.42,w,ht)}return}
   shade(x,y,.9);
   let barY;
-  if(img)barY=sprite(img,x,y+.2,2.1+t.lv*.2)-4;
+  if(img){
+    const size=2.1+t.lv*.2;
+    if(t.lv)rim(img,x,y+.2,size,t.lv);
+    barY=sprite(img,x,y+.2,size)-4;
+  }
   else{
     const [sx,sy,k]=lift(x,y,.3),top=lift(x,y,.3+h)[1],r=k*.52;
     if(ri==0||ri==2){
@@ -522,7 +546,8 @@ function tower(x,y,t,ri){
     }
   }
   const [sx,py,k]=lift(x,y,h+1.5),sy=barY??py;g.fillStyle='#000';g.fillRect(sx-k*.8,sy,k*1.6,4);g.fillStyle='#1fd51f';g.fillRect(sx-k*.8+1,sy+1,k*1.6-2,2);
-  g.fillStyle='#ffe27a';g.font='bold '+k*.44+'px sans-serif';g.textAlign='center';g.fillText('★'.repeat(t.lv),sx,sy-3);
+  g.font='bold '+k*.85+'px sans-serif';g.textAlign='center';g.lineWidth=3;g.strokeStyle='#111';g.fillStyle=RIM[t.lv];
+  g.strokeText('★'.repeat(t.lv),sx,sy-3);g.fillText('★'.repeat(t.lv),sx,sy-3);
 }
 function battlefield(){
   if(!mapImg.complete||!mapImg.naturalWidth)return;
