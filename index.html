@@ -124,7 +124,7 @@ input{user-select:text;-webkit-user-select:text}
 <canvas id="mini" class="box hide"></canvas>
 <div id="panel" class="box"></div>
 <div id="settings" class="box hide"><h3>Settings</h3><label><input type="checkbox" id="gridbox">Show grid squares</label><label>Master <input type="range" min="0" max="1" step="0.05" data-vol="master"></label><label>Effects <input type="range" min="0" max="1" step="0.05" data-vol="sfx"></label><label>Ambience <input type="range" min="0" max="1" step="0.05" data-vol="ambient"></label><label><input type="checkbox" data-vol="muted">Mute all</label><p>Hold any button to see what it does.</p><button id="leave">Leave game</button><button id="done">Done</button></div>
-<button id="cup" aria-label="Scoreboard">🏆</button><div id="boss" class="hide">⚠ Boss next wave</div><div id="end" class="hide"><div id="endbox" class="box"></div></div><div id="guide" class="box hide">How to Play is coming in the next update. Tap How to Play again to close.</div><div id="rot">Please rotate your device</div>
+<button id="cup" aria-label="Scoreboard"><img src="assets/ui/scoreboard.png" alt="Scoreboard" style="width:100%;height:100%;object-fit:contain"></button><div id="boss" class="hide">⚠ Boss next wave</div><div id="end" class="hide"><div id="endbox" class="box"></div></div><div id="guide" class="box hide">How to Play is coming in the next update. Tap How to Play again to close.</div><div id="rot">Please rotate your device</div>
 <script>
 // ===== PASTE YOUR FIREBASE KEYS HERE =====
 const firebaseConfig = {
@@ -143,7 +143,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const quadCells=c=>[c,c+1,c+W,c+W+1],DT=.05,WAVES=30;
 const ARM=['Light','Medium','Heavy','Boss'];
-const wave=n=>{const a=n%5?(n-1)%3:3;return{n,a,count:a==3?2:14,hp:30*Math.pow(1.2,n-1)*(a==3?9:1),spd:[4,3.2,2.6,2.2][a],gold:(1+(n>>2))*(a==3?6:1)}};
+const wave=n=>{const a=n%5?(n-1)%3:3;const early=n<=6?0.75:1;return{n,a,count:a==3?2:14,hp:Math.round(22*Math.pow(1.18,n-1)*(a==3?9:1)*early),spd:[4,3.2,2.6,2.2][a],gold:(1+(n>>2))*(a==3?6:1)}};
 RACES.forEach((r,i)=>$('race').add(new Option(r.n,i)));
 
 let db,ref,R,me='p'+Math.random().toString(36).slice(2,8),code,lanes,seen={},lastWave=0,waveT=15,sel,seq=0,over='';
@@ -627,6 +627,17 @@ $('install').onclick=async()=>{
     :'Open your browser menu and choose Install app or Add to Home screen.';
 };
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+
+// First-time tip
+if(!localStorage.getItem('wm.tipShown')){
+  setTimeout(()=>{
+    const t=document.createElement('div');t.className='box';t.style.cssText='position:fixed;left:50%;top:30%;transform:translateX(-50%);z-index:8;padding:16px;max-width:320px;text-align:center;background:#08131fe0;border:2px solid #c9a24b';
+    t.innerHTML='<b>Quick tip</b><p>Drag a tower icon from the bottom onto the map and lift to build. Hold any button for a description. Walls make enemies walk farther.</p><button id="tipok">Got it</button>';
+    document.body.append(t);
+    t.querySelector('#tipok').onclick=()=>{t.remove();localStorage.setItem('wm.tipShown','1')};
+  },1200);
+}
 
 // ----- settings -----
 $('gridbox').checked=showGrid;
