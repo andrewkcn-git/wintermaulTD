@@ -85,7 +85,7 @@ function towersTick(l,ri){
     if(q.kind=='wall'||q.kind=='banner')continue;
     const [x,y]=centre(+c),range=reach(q,t.lv);
     const buff=flags.filter(b=>Math.hypot(b.x-x,b.y-y)<=b.r).reduce((a,b)=>({speed:Math.max(a.speed,b.speed),boost:Math.max(a.boost,b.boost)}),{speed:0,boost:0});
-    const power=Math.pow(UPGRADE_POWER,t.lv)*(1+buff.boost);
+    const power=TIER_POWER[t.lv]*(1+buff.boost);
     const dmg=(q.dmg||0)*power;
     const canHit=m=>m.hp>0&&(q.air||!airborne(m));
     if(q.every)ability(l,t,q,ri,x,y,dmg,canHit);

@@ -42,7 +42,7 @@ function drawHeroes(){
     if(d>.1){const m=Math.min(d,24*dt);h.x+=dx/d*m;h.y+=dy/d*m;pose='walk'}
     else if(h.work>0){h.work-=dt;pose='build'}
     const img=heroImg(HERO[R.players[l.id].race]+'_'+pose);if(!img)continue;
-    const [x,y,k]=lift(l.i*G+h.x,h.y,0),w=k*5;
+    const [x,y,k]=lift(l.i*G+h.x,h.y,0),w=k*3.8;
     g.drawImage(img,(Math.floor(now/(pose=='idle'?260:130))%4)*160,0,160,160,x-w/2,y-w*.92,w,w);
   }
 }

@@ -3,9 +3,9 @@
 // board: 24 x 100 squares per lane. G only keeps the lanes' x coordinates far apart.
 const W=24,H=100,G=200,MID=W>>1;
 const RANGE_SCALE=1.35,SPEED_SCALE=1.4;
-const UPGRADE_POWER=2.2;           // tier 2 damage
+const TIER_POWER=[1,2.2,4];        // damage multiplier at tier 1, 2, 3
 const ARMOUR=[0,.15,.35,.25];      // Light, Medium, Heavy, Boss: share of damage blocked
-const WALL=0,ULT=5,maxLv=k=>k==WALL?0:1;
+const WALL=0,ULT=5,maxLv=k=>k==WALL?0:2;
 const SLOTS=['Wall','Rapid','Area','Anti-air','Support','Ultimate'];
 
 // kind = how the tower behaves (see combat.js). air:true = can hit flying enemies.
@@ -83,39 +83,42 @@ const RACES=[
 RACES.forEach(r=>r.t[ULT].ult=true);
 
 const reach=(q,lv)=>q.rg?(q.rg+lv*.25)*2*RANGE_SCALE:0;
-// the ultimate starts at the strength of the old second tier, so its one upgrade reaches the old third tier
-const cost=(q,lv)=>lv?Math.round(q.cost*(q.ult?1.2:1.5)):q.cost;
+// each upgrade costs more than the last; ultimates have a smaller multiplier
+const cost=(q,lv)=>lv?Math.round(q.cost*(q.ult?1.2:1.5)*lv):q.cost;
 const slug=n=>n.toLowerCase().replace(/'/g,'').replace(/ /g,'_');
 const towerFile=(race,k)=>RACES[race].n.toLowerCase()+'/'+(k+1)+'_'+slug(RACES[race].t[k].n);
 const portrait=(race,k)=>'assets/icons/'+towerFile(race,k)+'.png';
 
-// numbers shown to the player, as [label, value at tier 1, value at tier 2]
+// numbers shown to the player, as [label, tier 1, tier 2, tier 3]
 function towerStats(ri,k){
-  const q=RACES[ri].t[k],rows=[],up=v=>Math.round(v*UPGRADE_POWER),pc=v=>Math.round(v*100)+'%';
+  const q=RACES[ri].t[k],rows=[],pc=v=>Math.round(v*100)+'%',T=[0,1,2];
+  const row=(label,f)=>rows.push([label,...T.map(f)]),dmg=(v,l)=>Math.round(v*TIER_POWER[l]);
   if(q.kind=='wall')return rows;
-  if(q.kind=='banner'){rows.push(['Attack speed bonus',pc(q.speed),pc(q.speed+.1)],['Damage bonus',pc(q.boost),pc(q.boost+.05)])}
+  if(q.kind=='banner'){row('Attack speed bonus',l=>pc(q.speed+l*.1));row('Damage bonus',l=>pc(q.boost+l*.05))}
   else{
-    if(q.dmg){rows.push(['Damage per hit',q.dmg,up(q.dmg)],['Damage per second',Math.round(q.dmg/q.cd),Math.round(up(q.dmg)/q.cd)])}
-    if(q.poison)rows.push(['Poison per second, per stack',q.poison,up(q.poison)],['Poison per second, 3 stacks',q.poison*3,up(q.poison)*3]);
-    rows.push(['Attack every',q.cd+' s',q.cd+' s']);
+    if(q.dmg){row('Damage per hit',l=>dmg(q.dmg,l));row('Damage per second',l=>Math.round(dmg(q.dmg,l)/q.cd))}
+    if(q.poison){row('Poison per second, per stack',l=>dmg(q.poison,l));row('Poison per second, 3 stacks',l=>dmg(q.poison,l)*3)}
+    row('Attack every',()=>q.cd+' s');
   }
-  rows.push(['Range (squares)',reach(q,0).toFixed(1),reach(q,1).toFixed(1)]);
-  if(q.splash)rows.push(['Blast radius',(q.splash*2*RANGE_SCALE).toFixed(1),(q.splash*2*RANGE_SCALE).toFixed(1)]);
-  rows.push(['Hits flyers',q.kind=='banner'?'-':q.air?'Yes':'No',q.kind=='banner'?'-':q.air?'Yes':'No']);
+  row('Range (squares)',l=>reach(q,l).toFixed(1));
+  if(q.splash)row('Blast radius',()=>(q.splash*2*RANGE_SCALE).toFixed(1));
+  row('Hits flyers',()=>q.kind=='banner'?'-':q.air?'Yes':'No');
+  // special effects that grow with each tier
+  if(q.kind=='chain')row('Enemies hit per strike',l=>q.jumps+l*2);
+  if(q.kind=='shatter')row('Armour break',l=>pc(q.brk+l*.07));
+  if(q.kind=='spread')row('Enemies hit per throw',l=>q.hits+l);
+  if(q.kind=='obelisk')row('Slow',l=>pc(q.slow+l*.1));
   return rows;
 }
-// one tower's card: tier = the tier it is now (0 or 1); null shows both tiers for comparison
+// one tower's card: tier = the tier it is now (0, 1 or 2); null compares all tiers
 function towerInfo(ri,k,tier=null){
-  const q=RACES[ri].t[k],rows=towerStats(ri,k),two=maxLv(k)>0,now=tier??0;
-  let h=`<h4><img src="${portrait(ri,k)}" alt="">${q.n}</h4><div class="role">${SLOTS[k]} · ${two?'Tier '+(now+1)+' of 2':'No upgrade'} · ${tier==null?q.cost+'g':'built'}</div><p>${q.d}</p>`;
+  const q=RACES[ri].t[k],rows=towerStats(ri,k),top=maxLv(k),now=tier??0;
+  let h=`<h4><img src="${portrait(ri,k)}" alt="">${q.n}</h4><div class="role">${SLOTS[k]} · ${top?'Tier '+(now+1)+' of '+(top+1):'No upgrade'} · ${tier==null?q.cost+'g':'built'}</div><p>${q.d}</p>`;
   if(!rows.length)return h+'<p>Does no damage.</p>';
-  const showUp=two&&now==0;
-  h+='<table><tr><th></th><th>'+(now?'Tier 2':'Tier 1')+'</th>'+(showUp?'<th>Tier 2</th>':'')+'</tr>';
-  for(const [label,a,b] of rows){
-    const v=now?b:a,diff=showUp&&typeof a=='number'&&b>a?` <i>+${b-a}</i>`:'';
-    h+=`<tr><td>${label}</td><td>${v}</td>${showUp?`<td class="${String(a)!=String(b)?'better':''}">${b}${diff}</td>`:''}</tr>`;
-  }
+  const cols=[];for(let l=now;l<=top;l++)cols.push(l);
+  h+='<table><tr><th></th>'+cols.map(l=>'<th>Tier '+(l+1)+' '+'★'.repeat(l)+'</th>').join('')+'</tr>';
+  for(const [label,...v] of rows)h+='<tr><td>'+label+'</td>'+cols.map(l=>`<td class="${String(v[l])!=String(v[now])?'better':''}">${v[l]}</td>`).join('')+'</tr>';
   h+='</table>';
-  if(showUp)h+=`<p class="better">Upgrade costs ${cost(q,1)}g.${q.up?' '+q.up:''}</p>`;
+  if(now<top)h+=`<p class="better">${cols.slice(1).map(l=>'Upgrade to tier '+(l+1)+': '+cost(q,l)+'g').join(' · ')}</p>`;
   return h;
 }
