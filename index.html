@@ -12,7 +12,6 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="css/hud.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Nunito:wght@500;800&display=swap">
-<link rel="stylesheet" href="css/theme.css">
 <script src="js/towers.js"></script>
 <script src="js/creeps.js"></script>
 <script src="js/combat.js"></script>
@@ -156,7 +155,7 @@ input{user-select:text;-webkit-user-select:text}
 <canvas id="mini" class="box hide"></canvas>
 <div id="panel" class="box"></div>
 <div id="settings" class="box hide"><h3>Settings</h3><label><input type="checkbox" id="gridbox">Show grid squares</label><label>Master <input type="range" min="0" max="1" step="0.05" data-vol="master"></label><label>Effects <input type="range" min="0" max="1" step="0.05" data-vol="sfx"></label><label>Ambience <input type="range" min="0" max="1" step="0.05" data-vol="ambient"></label><label><input type="checkbox" data-vol="muted">Mute all</label><p>Hold any button to see what it does.</p><button id="leave">Leave game</button><button id="done">Done</button></div>
-<div id="corner-btns"><button id="cup" aria-label="Scoreboard"><img src="assets/ui/scoreboard.png" alt="Scoreboard" style="width:100%;height:100%;object-fit:contain"></button><button class="gear" aria-label="Settings">⚙</button></div><div id="boss" class="hide">⚠ Boss next wave</div><div id="wavebanner" class="hide"></div><div id="end" class="hide"><div id="endbox" class="box"></div></div><div id="guide" class="box hide">How to Play is coming in the next update. Tap How to Play again to close.</div><div id="rot">Please rotate to landscape for the best experience</div>
+<div id="corner-btns"><button id="cup" aria-label="Scoreboard">🏆</button><button class="gear" aria-label="Settings">⚙</button></div><div id="boss" class="hide">⚠ Boss next wave</div><div id="wavebanner" class="hide"></div><div id="end" class="hide"><div id="endbox" class="box"></div></div><div id="guide" class="box hide">How to Play is coming in the next update. Tap How to Play again to close.</div><div id="rot">Please rotate to landscape for the best experience</div>
 <script>
 // ===== PASTE YOUR FIREBASE KEYS HERE =====
 const firebaseConfig = {
@@ -539,7 +538,7 @@ function mapMove(e){const q=mm.getBoundingClientRect(),{k,x,y}=miniView();camX=(
 mm.onpointerdown=e=>{mm.setPointerCapture(e.pointerId);mapMove(e)};
 mm.onpointermove=e=>{if(mm.hasPointerCapture(e.pointerId))mapMove(e)};
 $('speed').onclick=()=>{const s=R.speed||1;write({speed:s==1?2:s==2?0:1})};
-$('next').onclick=()=>{if(lastWave<WAVES)write({wave:lastWave+1})};
+if($('next'))$('next').onclick=()=>{if(lastWave<WAVES)write({wave:lastWave+1})};
 
 function circle(c,x,y,r,col){c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,7);c.fill()}
 const cache={};
@@ -648,8 +647,6 @@ setInterval(()=>{
     write(u);
   }
   
-// Wave banner
-}
 hud();
 },50);
 (function frame(){if(lanes){clamp();draw()}requestAnimationFrame(frame)})();
