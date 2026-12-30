@@ -8,7 +8,7 @@ WM.HELP={
  weak:['Target: Weakest','Attack the enemy with the least health.'],
  close:['Target: Closest','Attack the enemy nearest to this tower.'],
  cancel:['Close','Close this tower menu.'],
- speed:['Game speed','Switch between 1x and 2x. Host only.'],
+ speed:['Game speed','Tap to switch between 1x, 2x and pause. Host only.'],
  next:['Send wave','Start the next wave now. Host only.'],
  gear:['Settings','Volume, mute, grid and leaving the game.'],
  cup:['Scoreboard','Show gold, kills and lives. Tap a player to view their lane.'],

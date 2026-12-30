@@ -11,7 +11,7 @@ const myLane=()=>lanes&&lanes.find(l=>l.id==me);
 function cellAt(e){
   // on touch screens the tower floats above the finger so you can see it
   const lift=e.pointerType=='mouse'?0:56,py=e.clientY-lift;
-  if(document.elementFromPoint(e.clientX,e.clientY)?.closest('#build,#mini,#top'))return null;
+  if(document.elementFromPoint(e.clientX,e.clientY)?.closest('#build,#mini,#top,#corner-btns'))return null;
   const [wx,wy]=unP(e.clientX,py),l=myLane(),x=wx-l.i*G;
   if(x<0||x>=W||wy<0||wy>=H)return null;
   return Math.max(0,Math.min(H-2,Math.round(wy-1)))*W+Math.max(0,Math.min(W-2,Math.round(x-1)));
@@ -97,13 +97,13 @@ function guidePage(ri){
   <h3>How to play ${r.n} well</h3><ol>${r.play.map(s=>'<li>'+s+'</li>').join('')}</ol>
   <h3>Towers</h3><div class="grid">${r.t.map((q,k)=>'<div class="tcard">'+towerInfo(ri,k)+'</div>').join('')}</div>`;
 }
-const basics=`<h3>The goal</h3><p>Stop enemies walking from the portal to your gate. Each leak costs 1 life, a boss costs 5. There are 30 waves.</p>
+const basics=`<h3>The goal</h3><p>Stop enemies walking from the portal to your gate. Each leak costs 1 life, a boss costs 5. There are ${WAVES} waves. From wave ${LATE.from+1}, every wave brings tougher, faster and more numerous enemies, plus extra gold to keep upgrading.</p>
 <h3>Controls</h3><ul><li>Tap a tower icon to read about it. Drag it onto the map and lift your finger to build.</li><li>Tap a built tower to upgrade, sell or change its target.</li><li>Drag the map to move; pinch or use the mouse wheel to zoom.</li></ul>
 <h3>Mazes</h3><p>Ground enemies walk around your towers, so a long winding path means more time under fire. You cannot seal the path completely. Walls are cheap, deal no damage and cannot be upgraded.</p>
 <h3>Flying enemies</h3><p>Wyverns, bats, dragons and the phoenix ignore your maze and fly straight down the middle. The wave counter says "Flying" before they arrive. Only some towers can hit them.</p>
 <h3>Armour</h3><p>Light enemies have none, medium block 15%, heavy 35% and bosses 25%. Crystal magic ignores half of it, Frost a quarter. Poison ignores it all.</p>
 <h3>Targeting</h3><ul><li><b>First:</b> closest to the exit (default).</li><li><b>Strongest:</b> highest HP, good for bosses.</li><li><b>Weakest:</b> lowest HP, good for cleaning up leaks.</li><li><b>Closest:</b> nearest to the tower.</li></ul>
-<h3>Every race, stage by stage</h3><ul><li><b>Waves 1–5:</b> cheap walls and one or two rapid towers. Do not spend everything on one expensive tower.</li><li><b>Waves 6–12:</b> add area damage, and anti-air before the first flyers.</li><li><b>Waves 13–20:</b> add your support tower and combine effects.</li><li><b>Later:</b> save for your ultimate.</li></ul>`;
+<h3>Every race, stage by stage</h3><ul><li><b>Waves 1–5:</b> cheap walls and one or two rapid towers. Do not spend everything on one expensive tower.</li><li><b>Waves 6–12:</b> add area damage, and anti-air before the first flyers.</li><li><b>Waves 13–20:</b> add your support tower and combine effects.</li><li><b>Waves 21–30:</b> save for your ultimate.</li><li><b>Waves 31–${WAVES}:</b> upgrade everything to tier 3 and add more ultimates.</li></ul>`;
 function showGuide(page){
   const tabs=['Basics',...RACES.map(r=>r.n)];
   guide.innerHTML='<div class="tabs">'+tabs.map((n,i)=>`<button data-i="${i}" class="${i==page?'on':''}">${n}</button>`).join('')+'<button data-i="x">✕ Close</button></div><div class="page">'+(page?guidePage(page-1):basics)+'</div>';

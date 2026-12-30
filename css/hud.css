@@ -7,8 +7,6 @@
 #board{border-radius:12px}
 #top button,.act{width:var(--b);height:var(--b);min-width:var(--b)!important;min-height:var(--b)!important;padding:0!important;border:0!important;font-size:0!important;background:center/contain no-repeat!important}
 #top #next{background-image:url(../assets/ui/buttons/wave.png)!important}
-#top #speed{background-image:url(../assets/ui/buttons/speed1.png)!important}
-#top #speed[data-v="2"]{background-image:url(../assets/ui/buttons/speed2.png)!important}
 #top .gear{background-image:url(../assets/ui/buttons/gear.png)!important}
 .act.upgrade{background-image:url(../assets/ui/buttons/upgrade.png)!important}
 .act.sell{background-image:url(../assets/ui/buttons/sell.png)!important}
