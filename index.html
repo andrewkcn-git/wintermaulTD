@@ -213,9 +213,13 @@ function write(u){
 const newPlayer=(name,race)=>({name,race,t:Date.now(),gold:100,kills:0,leak:0});
 const myPlayer=()=>newPlayer($('name').value.trim()||'Player',+$('race').value);
 function listen(){
-  ref.child('players/'+me+'/gone').onDisconnect().set(true);
+  // mark the time of a disconnect, and set it up again after every reconnect
+  const gone=ref.child('players/'+me+'/gone');
+  db.ref('.info/connected').on('value',s=>{if(s.val()&&ref)gone.onDisconnect().set(firebase.database.ServerValue.TIMESTAMP).then(()=>gone.set(null))});
   ref.on('value',s=>{
     const v=s.val();if(!v)return;
+    // this device is clearly still here, so clear any old disconnect mark
+    if(v.players?.[me]?.gone){delete v.players[me].gone;ref.child('players/'+me+'/gone').set(null)}
     // Keep newer local stats for the lanes this device owns
     if(lanes)for(const id of R.order)if(mine(id))for(const k of ['gold','kills','leak','done'])v.players[id][k]=R.players[id][k]||0;
     R=v;onRoom();
@@ -291,7 +295,8 @@ hud();
 // ----- lives, teams, victory -----
 const group=id=>R.team?(R.order.indexOf(id)<2?'A':'B'):id;
 const lives=id=>R.team?100-R.order.filter(o=>group(o)==group(id)).reduce((s,o)=>s+R.players[o].leak,0):50-R.players[id].leak;
-const out=id=>lives(id)<=0||!!R.players[id].gone;
+// a dropped connection gets 45 seconds to come back; leaving on purpose counts at once
+const out=id=>lives(id)<=0||(!!R.players[id].gone&&Date.now()-R.players[id].gone>45000);
 function checkEnd(){
   if(over)return;
   const all=[...new Set(R.order.map(group))],alive=all.filter(g=>R.order.some(id=>group(id)==g&&!out(id)));
@@ -569,7 +574,7 @@ function endScreen(){
 // reload gives a completely fresh match; leave the online room first
 async function quit(again){
   try{sessionStorage.setItem('wm',JSON.stringify({again,name:$('name').value,race:$('race').value}))}catch(e){}
-  if(ref){ref.off();try{await Promise.race([ref.child('players/'+me+'/gone').set(true),new Promise(f=>setTimeout(f,1500))])}catch(e){}}
+  if(ref){ref.off();db.ref('.info/connected').off();try{await ref.child('players/'+me+'/gone').onDisconnect().cancel();await Promise.race([ref.child('players/'+me+'/gone').set(true),new Promise(f=>setTimeout(f,1500))])}catch(e){}}
   location.reload();
 }
 $('leave').onclick=()=>{if(confirm('Leave this game?'))quit(false)};
