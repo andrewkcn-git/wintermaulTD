@@ -11,6 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="css/hud.css">
+<link rel="stylesheet" href="css/theme.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Nunito:wght@500;800&display=swap">
 <script src="js/towers.js"></script>
 <script src="js/creeps.js"></script>
@@ -81,7 +82,7 @@ input{user-select:text;-webkit-user-select:text}
 #wavebanner{position:fixed;top:calc(var(--t) + 56px);left:50%;transform:translateX(-50%);background:#1a3a5ae6;border:2px solid #7fe3ff;border-radius:8px;padding:6px 18px;font:800 18px Cinzel,serif;pointer-events:none;white-space:nowrap;color:#ffe27a;z-index:6}
 #build .tutorial{box-shadow:0 0 0 4px #ffe27a,0 0 12px #ffe27a;animation:pulse 1s infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 6px #ffe27a,0 0 18px #ffe27a}}
-#boss{position:fixed;top:calc(var(--t) + 56px);left:50%;transform:translateX(-50%);background:#7a1010e6;border:2px solid #ffcc55;border-radius:8px;padding:5px 14px;font:800 15px Cinzel,serif;pointer-events:none;white-space:nowrap}
+#boss{position:fixed;top:calc(var(--t) + 8px);right:calc(var(--r) + 56px);background:#7a1010e6;border:2px solid #ffcc55;border-radius:8px;padding:5px 14px;font:800 13px Cinzel,serif;pointer-events:none;white-space:nowrap}
 #end{position:fixed;inset:0;background:#000b;z-index:7;display:flex;align-items:center;justify-content:center;text-align:center}
 #end .box{position:static;padding:14px 24px;border-color:#c9a24b;font-size:17px}#end h2{font:800 34px Cinzel,serif;color:#ffd86b;margin:4px}#end button{min-height:48px;min-width:130px}
 #guide{inset:20%;z-index:9;text-align:center}
@@ -124,7 +125,7 @@ input{user-select:text;-webkit-user-select:text}
   #lobby #heroes button { width: 90px; }
   #lobby #heroes img { height: 60px; }
   #build button { width: 52px; height: 52px; }
-  #wavebanner, #boss { font-size: 22px; padding: 8px 22px; }
+  #wavebanner { font-size: 22px; padding: 8px 22px; }
 }
 @media (min-width: 1024px) {
   #top { gap: 10px; }
@@ -369,7 +370,7 @@ function step(){
     l.cr=l.cr.filter(m=>!m.leaked);
     towersTick(l,p.race);
     l.cr=l.cr.filter(m=>{if(m.hp>0)return true;creepDied(l,m);boom(l,'die'+m.a,m.x+.5,m.y+.5,m.a==3?5:2.4,.55);if(mine(l.id))boom(l,'coin',m.x+.5,m.y,2,.6);if(mine(l.id)){p.kills++;p.gold+=m.gold;if(p.race==1){l.tip=(l.tip||0)+m.gold*.15;const t=Math.floor(l.tip);p.gold+=t;l.tip-=t}}return false});
-    l.fx=l.fx.filter(f=>{if((f.life-=DT)>0)return true;if(f.text)return false;boom(l,'hit'+p.race,f.tx+.5,f.ty+.5,f.sp?Math.max(3,f.sp*3):1.8,.3);return false});
+    l.fx=l.fx.filter(f=>{if((f.life-=DT)>0)return true;if(!f.text)impact(l,f,p.race);return false});
     if(mine(l.id)&&lastWave==WAVES&&!l.q.length&&!l.cr.length)p.done=true;
   }
   checkEnd();
@@ -398,8 +399,6 @@ function toImage(u,v){
 const laneOf=x=>Math.round((x-W/2)/G);
 // the same point in the whole world, where the lanes' pictures sit side by side
 function worldImage(x,y){const i=laneOf(x),[ix,iy,k]=toImage(x-i*G,y);return [i*IW+ix,iy,k]}
-// snow cobblestone platform under every tower
-const padImg=new Image();padImg.src='assets/map/tower_pad.webp';
 // screen position of something h cells tall; same visual height at every camera angle
 const lift=(x,y,h)=>{const [sx,sy,k]=P(x,y);return [sx,sy-h*k*.5,k]};
 const fitZoom=()=>Math.min(innerWidth/1500,innerHeight/800);
@@ -484,10 +483,12 @@ function panel(){
   }
   button('Close',()=>{sel=null;panel()},false,'act cancel');
 }
+// the host's first wave waits for a rapid tower
+const needTower=()=>lastWave==0&&!over&&isHost()&&!Object.values(lanes.find(l=>l.id==me).tw).some(t=>t.k==1);
 function hud(){
   const w=wave(Math.min(WAVES,lastWave+1));
   const mine=R.players[me];
-  $('info').innerHTML=over?`<span class="pill">${over}</span>`:(mine?`<span class="pill">❤️ ${lives(me)}</span><span class="pill">💰 ${mine.gold}</span>`:'')+`<span class="pill">Wave ${lastWave}/${WAVES} · ${ARM[w.a]}${isFlyer(w)?' · Flying':''} ${lastWave<WAVES?Math.ceil(waveT)+'s':''}</span>`;
+  $('info').innerHTML=over?`<span class="pill">${over}</span>`:(mine?`<span class="pill">❤️ ${lives(me)}</span><span class="pill">💰 ${mine.gold}</span>`:'')+`<span class="pill">Wave ${lastWave}/${WAVES}${lastWave<WAVES?' · next: '+ARM[w.a]+(isFlyer(w)?', flying':'')+(needTower()?'':' in '+Math.ceil(waveT)+'s'):''}</span>`+(needTower()?`<span class="pill">To start, build: ${RACES[mine.race].t[1].n}</span>`:'');
   $('speed').dataset.v=R.speed;
   $('boss').classList.toggle('hide',!!over||lastWave>=WAVES||wave(lastWave+1).a!=3);
   if(over)endScreen();
@@ -550,52 +551,23 @@ const flat=(x,y,w,h,z=0)=>[P(x,y,z),P(x+w,y,z),P(x+w,y+h,z),P(x,y+h,z)];
 function sprite(img,x,y,size){const [sx,sy,k]=P(x,y),w=size*k/.8,h=w*img.height/img.width,top=sy-h+w*.2;g.drawImage(img,sx-w/2,top,w,h);return top}
 function shade(x,y,r){const [sx,sy,k]=P(x,y);g.fillStyle='#0207';g.beginPath();g.ellipse(sx+r*k*.3,sy,r*k,r*k*SN,0,0,7);g.fill()}
 const mapImg=new Image();mapImg.src='assets/map/winter_lane.jpg';
-// glowing outline around upgraded towers: silver for tier 2, gold for tier 3 (made once per picture)
-const RIM=['','#dfe8f2','#ffd21f'],rims={};
-function rim(img,x,y,size,lv){
-  const key=img.src+lv,p=10;
-  let c=rims[key];
-  if(!c){
-    const flatShape=document.createElement('canvas');flatShape.width=img.width;flatShape.height=img.height;
-    const f=flatShape.getContext('2d');f.drawImage(img,0,0);f.globalCompositeOperation='source-in';f.fillStyle=RIM[lv];f.fillRect(0,0,img.width,img.height);
-    c=rims[key]=document.createElement('canvas');c.width=img.width+p*2;c.height=img.height+p*2;
-    const o=c.getContext('2d');
-    // a dark edge first, so silver still shows against snow
-    const edge=document.createElement('canvas');edge.width=img.width;edge.height=img.height;
-    const e=edge.getContext('2d');e.drawImage(flatShape,0,0);e.globalCompositeOperation='source-in';e.fillStyle='#16283c';e.fillRect(0,0,img.width,img.height);
-    for(let a=0;a<12;a++)o.drawImage(edge,p+Math.cos(a*Math.PI/6)*9,p+Math.sin(a*Math.PI/6)*9);
-    o.shadowColor=RIM[lv];o.shadowBlur=6;
-    for(let a=0;a<12;a++)o.drawImage(flatShape,p+Math.cos(a*Math.PI/6)*6,p+Math.sin(a*Math.PI/6)*6);
-  }
-  const [sx,sy,k]=P(x,y),w=size*k/.8,s=w/img.width,top=sy-w*img.height/img.width+w*.2;
-  g.drawImage(c,sx-w/2-p*s,top-p*s,c.width*s,c.height*s);
+const maxBadge=new Image();maxBadge.src='assets/ui/max_tier.png';
+// ground aura for the two towers that work all around themselves
+function aura(x,y,t,ri){
+  const q=RACES[ri].t[t.k],n={banner:'banner',obelisk:'blizzard'}[q.kind];if(!n)return;
+  const img=proj(n);if(!img)return;
+  const [sx,sy,k]=P(x,y),r=reach(q,t.lv)*k;
+  g.save();g.translate(sx,sy);g.scale(1,SN);g.rotate(n=='blizzard'?Date.now()/2500:0);g.globalAlpha=.22;g.drawImage(img,-r,-r,r*2,r*2);g.restore();
 }
 function tower(x,y,t,ri){
-  const race=RACES[ri],col=race.c,h=.45+t.k*.08+t.lv*.15,img=art('towers/'+towerFile(ri,t.k));
-  // wall art has its own round base: centre it on the 2x2 footprint, with no health bar
-  if(t.k==WALL){if(img){const [sx,sy,k]=P(x,y),w=k*2.3,ht=w*img.height/img.width;g.drawImage(img,sx-w/2,sy-ht+w*.42,w,ht)}return}
-  shade(x,y,.9);
-  let barY;
-  if(img){
-    const size=2.1+t.lv*.2;
-    if(t.lv)rim(img,x,y+.2,size,t.lv);
-    barY=sprite(img,x,y+.2,size)-4;
-  }
-  else{
-    const [sx,sy,k]=lift(x,y,.3),top=lift(x,y,.3+h)[1],r=k*.52;
-    if(ri==0||ri==2){
-      g.shadowColor=col;g.shadowBlur=12;
-      quad([[sx-r,sy-r],[sx,top-r],[sx,sy+r*SN]],col);quad([[sx,top-r],[sx+r,sy-r],[sx,sy+r*SN]],ri?'#3d8fb5':'#b02f66');
-      g.shadowBlur=0;
-    }else{
-      g.fillStyle=ri==1?'#8a6238':'#4b5b37';g.fillRect(sx-r,top,r*2,sy-top);
-      if(ri==1)quad([[sx-r*1.4,top],[sx,top-r*1.5],[sx+r*1.4,top]],'#b03a2e');
-      else{circle(g,sx,top,r,col);g.strokeStyle='#111';g.lineWidth=r*.55;g.beginPath();g.moveTo(sx,top);g.lineTo(sx+r*1.6,top-r*.7);g.stroke()}
-    }
-  }
-  const [sx,py,k]=lift(x,y,h+1.5),sy=barY??py;g.fillStyle='#000';g.fillRect(sx-k*.8,sy,k*1.6,4);g.fillStyle='#1fd51f';g.fillRect(sx-k*.8+1,sy+1,k*1.6-2,2);
-  g.font='bold '+k*.85+'px sans-serif';g.textAlign='center';g.lineWidth=3;g.strokeStyle='#111';g.fillStyle=RIM[t.lv];
-  g.strokeText('★'.repeat(t.lv),sx,sy-3);g.fillText('★'.repeat(t.lv),sx,sy-3);
+  const img=art('towers/'+towerFile(ri,t.k)),[sx,sy,k]=P(x,y);
+  if(!img){circle(g,sx,sy-k*.5,k,RACES[ri].c);return}
+  // each picture has a round base: centre that base on the 2x2 footprint
+  const w=k*(t.k==WALL?2.4:t.k==ULT?4.2+t.lv*.3:3.3+t.lv*.3),h=w*img.height/img.width,top=sy-h+w*.4;
+  g.drawImage(img,sx-w/2,top,w,h);
+  if(!t.lv)return;
+  if(t.lv==maxLv(t.k)){const d=Math.max(16,k*1.6);if(maxBadge.complete)g.drawImage(maxBadge,sx-d/2,top-d*.6,d,d)}
+  else{g.font='bold '+Math.max(10,k)+'px sans-serif';g.textAlign='center';g.lineWidth=3;g.strokeStyle='#111';g.fillStyle='#ffd21f';g.strokeText('★',sx,top);g.fillText('★',sx,top)}
 }
 function battlefield(){
   if(!mapImg.complete||!mapImg.naturalWidth)return;
@@ -611,8 +583,7 @@ function draw(){
   for(const l of lanes){
     const lx=l.i*G,ri=R.players[l.id].race,race=RACES[ri];
     grid(lx);
-    // drawn slightly larger than the 2x2 footprint so neighbouring platforms join up
-    for(const c in l.tw){if(l.tw[c].k==WALL)continue;const q=flat(lx+c%W-.15,(c/W|0)-.15,2.3,2.52);if(padImg.complete)skin(padImg,q[0],q[1],q[3])}
+    for(const c in l.tw)aura(lx+c%W+1,(c/W|0)+1,l.tw[c],ri);
     for(const c in l.tw){const x=lx+c%W+1,y=(c/W|0)+1;add(y,()=>tower(x,y,l.tw[c],ri))}
     for(const m of l.cr){const x=lx+m.x+.5,y=m.y+.5;add(y,()=>creep(x,y,m))}
   }
@@ -691,10 +662,10 @@ for(const b of document.querySelectorAll('.gear'))b.onclick=()=>$('settings').cl
 $('done').onclick=()=>$('settings').classList.add('hide');
 </script>
 <script src="js/ui.js"></script>
-<script src="soundMap.js"></script>
-<script src="AudioManager.js"></script>
-<script src="descriptions.js"></script>
-<script src="tooltip.js"></script>
-<script src="hooks.js"></script>
+<script src="js/soundMap.js"></script>
+<script src="js/AudioManager.js"></script>
+<script src="js/descriptions.js"></script>
+<script src="js/tooltip.js"></script>
+<script src="js/hooks.js"></script>
 </body>
 </html>

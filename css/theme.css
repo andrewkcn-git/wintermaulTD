@@ -1,0 +1,11 @@
+/* fonts, hold-to-read help and settings. Loaded after hud.css. */
+body,button,input,select{font-family:Nunito,system-ui,sans-serif!important}
+h1,h2,h3,h4,.wm-tip b{font-family:Cinzel,Georgia,serif!important}
+[data-help]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+[data-help] img{pointer-events:none;-webkit-touch-callout:none}
+button[aria-disabled=true]{opacity:.4}
+.wm-tip{position:fixed;z-index:10;max-width:250px;padding:9px 13px;border:2px solid #c9a24b;border-radius:10px;background:#14100cf5;pointer-events:none;font-size:14px;line-height:1.35}
+.wm-tip b{color:#ffe27a}.wm-tip p{margin:4px 0 0}
+#settings{max-height:92dvh;overflow-y:auto;touch-action:pan-y;box-sizing:border-box}
+#settings input[type=range]{width:55%;touch-action:none}
+#settings p{font-size:15px;margin:6px}

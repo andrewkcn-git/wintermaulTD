@@ -64,7 +64,8 @@ function inLine(list,x,y,aim,len){
   const dx=aim.x-x,dy=aim.y-y,d=Math.hypot(dx,dy)||1,ux=dx/d,uy=dy/d;
   return list.filter(m=>{const px=m.x-x,py=m.y-y,along=px*ux+py*uy;return m===aim||(m.hp>0&&along>0&&along<=len&&Math.abs(px*uy-py*ux)<=1)});
 }
-function shot(l,x,y,m,sp=0,col){l.fx.push({x,y,tx:m.x,ty:m.y,sp,col,life:col?.25:.2})}
+let firing='';   // kind of the tower shooting now, so the picture matches it
+function shot(l,x,y,m,sp=0,col){const life=firing=='catapult'||firing=='mortar'?.5:firing=='cauldron'?.4:.25;l.fx.push({x,y,tx:m.x,ty:m.y,sp,col,kind:firing,life,dur:life})}
 function shout(l,x,y,text){l.fx.push({x,y,tx:x,ty:y,text,life:1.2})}
 
 function banners(l,race){
@@ -88,6 +89,7 @@ function towersTick(l,ri){
     const power=TIER_POWER[t.lv]*(1+buff.boost);
     const dmg=(q.dmg||0)*power;
     const canHit=m=>m.hp>0&&(q.air||!airborne(m));
+    firing=q.kind;
     if(q.every)ability(l,t,q,ri,x,y,dmg,canHit);
     t.cd=(t.cd||0)-DT*(1+buff.speed);
     if(t.cd>0)continue;
