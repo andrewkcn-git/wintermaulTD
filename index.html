@@ -617,7 +617,9 @@ const flat=(x,y,w,h,z=0)=>[P(x,y,z),P(x+w,y,z),P(x+w,y+h,z),P(x,y+h,z)];
 function sprite(img,x,y,size){const [sx,sy,k]=P(x,y),w=size*k/.8,h=w*img.height/img.width,top=sy-h+w*.2;g.drawImage(img,sx-w/2,top,w,h);return top}
 function shade(x,y,r){const [sx,sy,k]=P(x,y);g.fillStyle='#0207';g.beginPath();g.ellipse(sx+r*k*.3,sy,r*k,r*k*SN,0,0,7);g.fill()}
 const mapImg=new Image();mapImg.src='assets/map/winter_lane.jpg';
-const maxBadge=new Image();maxBadge.src='assets/ui/max_tier.png';
+// tier badges: one star once upgraded, two stars when fully upgraded
+// (assets/ui/stars/ also holds star_3, star_4_crown and star_1_crown for later)
+const starBadges=['star_1','star_2'].map(n=>{const i=new Image();i.src='assets/ui/stars/'+n+'.png';return i});
 // ground aura for the two towers that work all around themselves
 function aura(x,y,t,ri){
   const q=RACES[ri].t[t.k],n={banner:'banner',obelisk:'blizzard'}[q.kind];if(!n)return;
@@ -669,9 +671,10 @@ function animated(x,y,t,ri,sx,front,back,k){
   return foot-m.h*bw;
 }
 function badge(t,sx,head,k){
-  if(!t.lv)return;
-  if(t.lv==maxLv(t.k)){const d=Math.max(12,k*.75);if(maxBadge.complete)g.drawImage(maxBadge,sx-d/2,head-d*.6,d,d)}
-  else{g.font='bold '+Math.max(9,k*.55)+'px sans-serif';g.textAlign='center';g.lineWidth=2;g.strokeStyle='#111';g.fillStyle='#ffd21f';g.strokeText('★',sx,head);g.fillText('★',sx,head)}
+  const img=t.lv&&starBadges[t.lv-1];
+  if(!img||!img.complete||!img.naturalWidth)return;
+  const h=Math.max(13,k*.75),w=h*img.naturalWidth/img.naturalHeight;
+  g.drawImage(img,sx-w/2,head-h*.7,w,h);
 }
 function tower(x,y,t,ri){
   {const [sx,,k]=P(x,y),head=animated(x,y,t,ri,sx,P(x,y+1)[1],P(x,y-1)[1],k);if(head!=null){badge(t,sx,head,k);return}}
