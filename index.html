@@ -86,9 +86,10 @@ body:has(#board.hide) #corner-btns #cup{display:none}
 @media(max-width:760px){#boss{top:calc(var(--t) + 56px)!important;right:var(--r)!important}}
 /* pause / speed, scoreboard and settings: one group, using the painted button art */
 #corner-btns button{border:0!important;background:center/contain no-repeat!important;font-size:0!important}
-#corner-btns #speed{background-image:url(assets/ui/buttons/speed1.png)!important}
-#corner-btns #speed[data-v="2"]{background-image:url(assets/ui/buttons/speed2.png)!important}
-#corner-btns #speed[data-v="0"]{background-image:url(assets/ui/buttons/pause.png)!important}
+/* all three pictures sit on the button from the start and only one has a size, so switching never waits for a download */
+#corner-btns #speed{background-image:url(assets/ui/buttons/speed1.png),url(assets/ui/buttons/speed2.png),url(assets/ui/buttons/pause.png)!important;background-size:contain,0 0,0 0!important}
+#corner-btns #speed[data-v="2"]{background-size:0 0,contain,0 0!important}
+#corner-btns #speed[data-v="0"]{background-size:0 0,0 0,contain!important}
 #corner-btns #cup{background-image:url(assets/ui/buttons/cup.png)!important}
 #corner-btns .gear{background-image:url(assets/ui/buttons/gear.png)!important}
 #wavebanner{position:fixed;top:calc(var(--t) + 56px);left:50%;transform:translateX(-50%);background:#1a3a5ae6;border:2px solid #7fe3ff;border-radius:8px;padding:6px 18px;font:800 18px Cinzel,serif;pointer-events:none;white-space:nowrap;color:#ffe27a;z-index:6}
@@ -577,15 +578,40 @@ function aura(x,y,t,ri){
   const [sx,sy,k]=P(x,y),r=reach(q,t.lv)*k;
   g.save();g.translate(sx,sy);g.scale(1,SN);g.rotate(n=='blizzard'?Date.now()/2500:0);g.globalAlpha=.22;g.drawImage(img,-r,-r,r*2,r*2);g.restore();
 }
+// the stone tile under every tower: exactly its 2 x 2 squares
+const padImg=new Image();padImg.src='assets/map/tower_pad.webp';
+function pad(x,y){
+  const [a,b,,d]=flat(x-1,y-1,2,2);
+  if(!padImg.complete||!padImg.naturalWidth){quad(flat(x-1,y-1,2,2),'#4a5560');return}
+  g.save();g.transform(b[0]-a[0],b[1]-a[1],d[0]-a[0],d[1]-a[1],a[0],a[1]);g.drawImage(padImg,0,0,1,1);g.restore();
+}
+// where the solid part of a picture is (as shares of its size), so empty margins do not count
+function solid(img){
+  if(img.solid)return img.solid;
+  let box={x0:0,x1:1,y0:0,y1:1};
+  try{
+    const c=document.createElement('canvas'),w=c.width=128,h=c.height=Math.round(128*img.height/img.width),x=c.getContext('2d');
+    x.drawImage(img,0,0,w,h);const p=x.getImageData(0,0,w,h).data;
+    let x0=w,x1=0,y0=h,y1=0;
+    for(let j=0;j<h;j++)for(let i=0;i<w;i++)if(p[(j*w+i)*4+3]>40){x0=Math.min(x0,i);x1=Math.max(x1,i+1);y0=Math.min(y0,j);y1=Math.max(y1,j+1)}
+    if(x1>x0)box={x0:x0/w,x1:x1/w,y0:y0/h,y1:y1/h};
+  }catch(e){}
+  return img.solid=box;
+}
+// width of each tower as a share of its tile: walls nearly fill it, towers grow a little with each tier
+const fitWidth=t=>t.k==WALL?.96:(t.k==ULT?.9:.8)+t.lv*.04;
 function tower(x,y,t,ri){
   const img=art('towers/'+towerFile(ri,t.k)),[sx,sy,k]=P(x,y);
   if(!img){circle(g,sx,sy-k*.5,k,RACES[ri].c);return}
-  // each picture has a round base: centre that base on the 2x2 footprint
-  const w=k*(t.k==WALL?2.4:t.k==ULT?4.2+t.lv*.3:3.3+t.lv*.3),h=w*img.height/img.width,top=sy-h+w*.4;
-  g.drawImage(img,sx-w/2,top,w,h);
+  const box=solid(img),back=P(x,y-1)[1],front=P(x,y+1)[1];
+  const w=2*k*fitWidth(t)/(box.x1-box.x0),h=w*img.height/img.width;
+  // the foot of the picture sits just inside the front edge of the tile
+  const top=front-(front-back)*.07-h*box.y1;
+  g.drawImage(img,sx-w*(box.x0+box.x1)/2,top,w,h);
   if(!t.lv)return;
-  if(t.lv==maxLv(t.k)){const d=Math.max(16,k*1.6);if(maxBadge.complete)g.drawImage(maxBadge,sx-d/2,top-d*.6,d,d)}
-  else{g.font='bold '+Math.max(10,k)+'px sans-serif';g.textAlign='center';g.lineWidth=3;g.strokeStyle='#111';g.fillStyle='#ffd21f';g.strokeText('★',sx,top);g.fillText('★',sx,top)}
+  const head=top+h*box.y0;
+  if(t.lv==maxLv(t.k)){const d=Math.max(12,k*.75);if(maxBadge.complete)g.drawImage(maxBadge,sx-d/2,head-d*.6,d,d)}
+  else{g.font='bold '+Math.max(9,k*.55)+'px sans-serif';g.textAlign='center';g.lineWidth=2;g.strokeStyle='#111';g.fillStyle='#ffd21f';g.strokeText('★',sx,head);g.fillText('★',sx,head)}
 }
 function battlefield(){
   if(!mapImg.complete||!mapImg.naturalWidth)return;
@@ -601,6 +627,7 @@ function draw(){
   for(const l of lanes){
     const lx=l.i*G,ri=R.players[l.id].race,race=RACES[ri];
     grid(lx);
+    for(const c in l.tw)pad(lx+c%W+1,(c/W|0)+1);
     for(const c in l.tw)aura(lx+c%W+1,(c/W|0)+1,l.tw[c],ri);
     for(const c in l.tw){const x=lx+c%W+1,y=(c/W|0)+1;add(y,()=>tower(x,y,l.tw[c],ri))}
     for(const m of l.cr){const x=lx+m.x+.5,y=m.y+.5;add(y,()=>creep(x,y,m))}
@@ -618,7 +645,7 @@ function draw(){
   if(sel&&sel.l.tw[sel.c]){const t=sel.l.tw[sel.c];mark(sel.l,sel.c,RACES[R.players[sel.l.id].race].t[t.k],t.lv)}
   if(ghost){
     const ri=R.players[me].race;mark(ghost.l,ghost.c,RACES[ri].t[ghost.k],0,ghost.bad);
-    g.globalAlpha=.8;tower(ghost.l.i*G+ghost.c%W+1,(ghost.c/W|0)+1,{k:ghost.k,lv:0},ri);g.globalAlpha=1;
+    g.globalAlpha=.8;pad(ghost.l.i*G+ghost.c%W+1,(ghost.c/W|0)+1);tower(ghost.l.i*G+ghost.c%W+1,(ghost.c/W|0)+1,{k:ghost.k,lv:0},ri);g.globalAlpha=1;
   }
   miniMap();
 }
