@@ -63,7 +63,7 @@ input{user-select:text;-webkit-user-select:text}
 
 /* HUD layout: each element has its own corner */
 :root{--l:calc(6px + env(safe-area-inset-left));--r:calc(6px + env(safe-area-inset-right));--t:calc(4px + env(safe-area-inset-top));--b:calc(6px + env(safe-area-inset-bottom));--mw:clamp(160px,13.6vw,260px)}
-#top{left:var(--l)!important;top:var(--t)!important;right:calc(var(--r) + 120px);gap:5px!important;--b2:48px}
+#top{left:var(--l)!important;top:var(--t)!important;right:calc(var(--r) + 196px);gap:5px!important;--b2:48px}
 #top button{width:48px!important;height:48px!important;min-width:48px!important;min-height:48px!important}
 #info .pill{font-size:clamp(12px,1.8vmin,22px)!important;padding:4px 8px!important;white-space:nowrap}
 #cup{position:fixed;right:var(--r);top:var(--t);width:48px;height:48px;font-size:22px;padding:0;z-index:4}
@@ -83,10 +83,18 @@ input{user-select:text;-webkit-user-select:text}
 #corner-btns #cup{position:static}
 #lobby:not(.hide)~#corner-btns{display:none}
 body:has(#board.hide) #corner-btns #cup{display:none}
+@media(max-width:760px){#boss{top:calc(var(--t) + 56px)!important;right:var(--r)!important}}
+/* pause / speed, scoreboard and settings: one group, using the painted button art */
+#corner-btns button{border:0!important;background:center/contain no-repeat!important;font-size:0!important}
+#corner-btns #speed{background-image:url(assets/ui/buttons/speed1.png)!important}
+#corner-btns #speed[data-v="2"]{background-image:url(assets/ui/buttons/speed2.png)!important}
+#corner-btns #speed[data-v="0"]{background-image:url(assets/ui/buttons/pause.png)!important}
+#corner-btns #cup{background-image:url(assets/ui/buttons/cup.png)!important}
+#corner-btns .gear{background-image:url(assets/ui/buttons/gear.png)!important}
 #wavebanner{position:fixed;top:calc(var(--t) + 56px);left:50%;transform:translateX(-50%);background:#1a3a5ae6;border:2px solid #7fe3ff;border-radius:8px;padding:6px 18px;font:800 18px Cinzel,serif;pointer-events:none;white-space:nowrap;color:#ffe27a;z-index:6}
 #build .tutorial{box-shadow:0 0 0 4px #ffe27a,0 0 12px #ffe27a;animation:pulse 1s infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 6px #ffe27a,0 0 18px #ffe27a}}
-#boss{position:fixed;top:calc(var(--t) + 8px);right:calc(var(--r) + 120px);background:#7a1010e6;border:2px solid #ffcc55;border-radius:8px;padding:5px 14px;font:800 13px Cinzel,serif;pointer-events:none;white-space:nowrap}
+#boss{position:fixed;top:calc(var(--t) + 8px);right:calc(var(--r) + 196px);background:#7a1010e6;border:2px solid #ffcc55;border-radius:8px;padding:5px 14px;font:800 13px Cinzel,serif;pointer-events:none;white-space:nowrap}
 #end{position:fixed;inset:0;background:#000b;z-index:7;display:flex;align-items:center;justify-content:center;text-align:center}
 #end .box{position:static;padding:14px 24px;border-color:#c9a24b;font-size:17px}#end h2{font:800 34px Cinzel,serif;color:#ffd86b;margin:4px}#end button{min-height:48px;min-width:130px}
 #guide{inset:20%;z-index:9;text-align:center}
@@ -136,6 +144,8 @@ body:has(#board.hide) #corner-btns #cup{display:none}
   #panel { gap: 8px; }
   #mini { width: clamp(220px, 16vw, 340px); }
 }
+/* tower bar stays in the bottom right corner, also while a description is open */
+#build{position:fixed!important;left:auto!important;top:auto!important;right:var(--r)!important;bottom:var(--b)!important;transform:none!important;margin:0!important;justify-content:flex-end!important}
 </style>
 </head>
 <body>
@@ -147,7 +157,7 @@ body:has(#board.hide) #corner-btns #cup{display:none}
   <div id="entry"><button id="create">Create room</button> <input id="code" placeholder="Code" maxlength="4" size="5"> <button id="join">Join room</button> <button id="solo">Play offline</button></div>
   <div id="room" class="hide">
     <h1 id="rc"></h1><div id="who"></div>
-    <label><input type="checkbox" id="bot"> Add Benchmark Bot</label>
+    <label><input type="checkbox" id="bot" checked> Add Benchmark Bot</label>
     <label><input type="checkbox" id="team"> 2v2 teams (1+2 vs 3+4)</label>
     <div><button id="start">Start match</button></div>
   </div>
@@ -155,12 +165,12 @@ body:has(#board.hide) #corner-btns #cup{display:none}
   <div id="msg"></div>
   </div>
 </div>
-<div id="top" class="box hide"><span id="info"></span><button id="speed">1x</button></div>
+<div id="top" class="box hide"><span id="info"></span></div>
 <div id="board" class="box hide closed"></div>
 <canvas id="mini" class="box hide"></canvas>
 <div id="panel" class="box"></div>
 <div id="settings" class="box hide"><h3>Settings</h3><label><input type="checkbox" id="gridbox">Show grid squares</label><label>Master <input type="range" min="0" max="1" step="0.05" data-vol="master"></label><label>Effects <input type="range" min="0" max="1" step="0.05" data-vol="sfx"></label><label>Ambience <input type="range" min="0" max="1" step="0.05" data-vol="ambient"></label><label><input type="checkbox" data-vol="muted">Mute all</label><p>Hold any button to see what it does.</p><button id="leave">Leave game</button><button id="done">Done</button></div>
-<div id="corner-btns"><button id="cup" aria-label="Scoreboard">🏆</button><button class="gear" aria-label="Settings">⚙</button></div><div id="boss" class="hide">⚠ Boss next wave</div><div id="wavebanner" class="hide"></div><div id="end" class="hide"><div id="endbox" class="box"></div></div><div id="guide" class="box hide">How to Play is coming in the next update. Tap How to Play again to close.</div><div id="rot">Please rotate to landscape for the best experience</div>
+<div id="corner-btns"><button id="speed" aria-label="Game speed">1x</button><button id="cup" aria-label="Scoreboard">🏆</button><button class="gear" aria-label="Settings">⚙</button></div><div id="boss" class="hide">⚠ Boss next wave</div><div id="wavebanner" class="hide"></div><div id="end" class="hide"><div id="endbox" class="box"></div></div><div id="guide" class="box hide">How to Play is coming in the next update. Tap How to Play again to close.</div><div id="rot">Please rotate to landscape for the best experience</div>
 <script>
 // ===== PASTE YOUR FIREBASE KEYS HERE =====
 const firebaseConfig = {
@@ -177,12 +187,15 @@ const firebaseConfig = {
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const quadCells=c=>[c,c+1,c+W,c+W+1],DT=.05,WAVES=30;
+const quadCells=c=>[c,c+1,c+W,c+W+1],DT=.05;
 const ARM=['Light','Medium','Heavy','Boss'];
-const wave=n=>{const a=n%5?(n-1)%3:3;const early=n<=6?0.75:1;return{n,a,count:a==3?2:14,hp:Math.round(22*Math.pow(1.18,n-1)*(a==3?9:1)*early),spd:[4,3.2,2.6,2.2][a],gold:(1+(n>>2))*(a==3?6:1)}};
+// fallback wave settings: ignored when a js/ file already defines them
+window.WAVES??=30;
+window.wave??=n=>{const a=n%5?(n-1)%3:3;return{n,a,count:a==3?2:14,hp:Math.round(22*Math.pow(1.18,n-1)*(a==3?9:1)*(n<=6?.75:1)),spd:[4,3.2,2.6,2.2][a],gold:(1+(n>>2))*(a==3?6:1)}};
+window.waveBonus??=n=>10+n;
 RACES.forEach((r,i)=>$('race').add(new Option(r.n,i)));
 
-let db,ref,R,me='p'+Math.random().toString(36).slice(2,8),code,lanes,seen={},lastWave=0,waveT=15,sel,seq=0,over='';
+let db,ref,R,me='p'+Math.random().toString(36).slice(2,8),code,lanes,seen={},lastWave=0,waveT=10,started=false,sel,seq=0,over='';
 try{if(!firebaseConfig.apiKey.startsWith('YOUR')){firebase.initializeApp(firebaseConfig);db=firebase.database()}}catch(e){$('msg').textContent='Firebase config error: '+e.message}
 if(!db)$('msg').textContent='Add your Firebase keys to play online. Offline play works now.';
 
@@ -207,7 +220,7 @@ $('create').onclick=async()=>{
   if(!db)return;
   const A='ABCDEFGHJKLMNPQRSTUVWXYZ';
   do{code=[0,0,0,0].map(()=>A[Math.random()*A.length|0]).join('');ref=db.ref('rooms/'+code)}while((await ref.get()).exists());
-  await ref.set({state:'lobby',speed:1,players:{[me]:{...myPlayer(),t:0}}});listen();
+  await ref.set({state:'lobby',speed:1,bot:true,players:{[me]:{...myPlayer(),t:0}}});listen();
 };
 $('join').onclick=async()=>{
   if(!db)return;
@@ -221,7 +234,7 @@ $('join').onclick=async()=>{
   if(res.committed&&res.snapshot.child('players/'+me).exists()){ref=r;listen()}
   else $('msg').textContent='Room not found, full, or already started.';
 };
-$('solo').onclick=()=>{R={state:'lobby',speed:1,players:{[me]:myPlayer()}};code='SOLO';$('bot').checked=false;onRoom()};
+$('solo').onclick=()=>{R={state:'lobby',speed:1,bot:true,players:{[me]:myPlayer()}};code='SOLO';$('bot').checked=true;onRoom()};
 
 const humans=()=>Object.keys(R.players).filter(id=>id!='bot'&&!R.players[id].gone).sort((a,b)=>R.players[a].t-R.players[b].t);
 const isHost=()=>humans()[0]==me;
@@ -255,7 +268,7 @@ function onRoom(){
   const n=R.wave||0;
   while(lastWave<n){
     const w=wave(++lastWave);waveT=30;
-    lanes.forEach(l=>{if(!out(l.id)){l.q.push({n:lastWave,left:w.count,t:0});if(mine(l.id)&&lastWave>1)R.players[l.id].gold+=10+lastWave}});
+    lanes.forEach(l=>{if(!out(l.id)){l.q.push({n:lastWave,left:w.count,t:0});if(mine(l.id)&&lastWave>1)R.players[l.id].gold+=waveBonus(lastWave)}});
   }
   
 // Wave banner
@@ -345,13 +358,11 @@ function act(l,a,c,k){
 
 // ----- simulation -----
 function step(){
-  if(isHost()&&lastWave<WAVES&&(waveT-=DT)<=0){
-  // require at least one rapid tower before wave 1
-  const needRapid = lastWave==0 && !lanes.some(l=>l.id==me && Object.values(l.tw).some(t=>t.k==1));
-  if(!needRapid){waveT=30;write({wave:lastWave+1})}
-  else waveT=0.5; // keep checking
-}
-  else if(!isHost())waveT=Math.max(0,waveT-DT);
+  // the first wave counts down 10 seconds from the first building a player places
+  if(!started&&lanes.some(l=>l.id!='bot'&&Object.keys(l.tw).length))started=true;
+  if(lastWave==0&&!started)waveT=10;
+  else if(isHost()){if(lastWave<WAVES&&(waveT-=DT)<=0){waveT=30;write({wave:lastWave+1})}}
+  else waveT=Math.max(0,waveT-DT);
   for(const l of lanes){
     if(out(l.id)){l.cr=[];l.q=[];continue}
     const p=R.players[l.id];
@@ -373,7 +384,7 @@ function step(){
     }
     l.cr=l.cr.filter(m=>!m.leaked);
     towersTick(l,p.race);
-    l.cr=l.cr.filter(m=>{if(m.hp>0)return true;creepDied(l,m);boom(l,'die'+m.a,m.x+.5,m.y+.5,m.a==3?5:2.4,.55);if(mine(l.id))boom(l,'coin',m.x+.5,m.y,2,.6);if(mine(l.id)){p.kills++;p.gold+=m.gold;if(p.race==1){l.tip=(l.tip||0)+m.gold*.15;const t=Math.floor(l.tip);p.gold+=t;l.tip-=t}}return false});
+    l.cr=l.cr.filter(m=>{if(m.hp>0)return true;creepDied(l,m);boom(l,'die'+m.a,m.x+.5,m.y+.5,m.a==3?5:2.4,.55);if(mine(l.id))boom(l,'coin',m.x+.5,m.y,2,.6);if(mine(l.id)){p.kills++;p.gold+=m.gold;if(p.race==1){l.tip=(l.tip||0)+m.gold*.1;const t=Math.floor(l.tip);p.gold+=t;l.tip-=t}}return false});
     l.fx=l.fx.filter(f=>{if((f.life-=DT)>0)return true;if(!f.text)impact(l,f,p.race);return false});
     if(mine(l.id)&&lastWave==WAVES&&!l.q.length&&!l.cr.length)p.done=true;
   }
@@ -407,9 +418,10 @@ function worldImage(x,y){const i=laneOf(x),[ix,iy,k]=toImage(x-i*G,y);return [i*
 const lift=(x,y,h)=>{const [sx,sy,k]=P(x,y);return [sx,sy-h*k*.5,k]};
 const fitZoom=()=>Math.min(innerWidth/1500,innerHeight/800);
 const minZoom=()=>Math.min(innerWidth/IW,innerHeight/IH);
+const startZoom=()=>Math.max(fitZoom()*1.716,minZoom());
 function resize(){
   const d=devicePixelRatio||1;cv.width=innerWidth*d;cv.height=innerHeight*d;cv.style.width=innerWidth+'px';cv.style.height=innerHeight+'px';
-  g.setTransform(d,0,0,d,0,0);zoom=fitZoom();
+  g.setTransform(d,0,0,d,0,0);zoom=startZoom();
 }
 addEventListener('resize',resize);resize();
 // squares (x,y) to screen [x,y,size of one square]
@@ -428,9 +440,9 @@ function clamp(){
   camX=half(innerWidth/zoom,worldW(),camX);camY=half(innerHeight/zoom,IH,camY);
 }
 function focusOn(i,y){camX=i*IW+CX;camY=toImage(W/2,y)[1]}
-function focus(i){zoom=fitZoom();focusOn(i,H*.8);sel=null;panel()}
+function focus(i){zoom=startZoom();focusOn(i,H*.8);sel=null;panel()}
 function zoomBy(f,sx,sy){
-  const z=Math.max(minZoom(),Math.min(fitZoom()*3,zoom*f));
+  const z=Math.max(startZoom(),Math.min(startZoom()*4,zoom*f));
   camX+=(sx-innerWidth/2)*(1/zoom-1/z);camY+=(sy-innerHeight/2)*(1/zoom-1/z);zoom=z;clamp();
 }
 const fingers=new Map();
@@ -487,12 +499,12 @@ function panel(){
   }
   button('Close',()=>{sel=null;panel()},false,'act cancel');
 }
-// the host's first wave waits for a rapid tower
-const needTower=()=>lastWave==0&&!over&&isHost()&&!Object.values(lanes.find(l=>l.id==me).tw).some(t=>t.k==1);
+// no countdown is shown until the first building is placed
+const needTower=()=>lastWave==0&&!over&&!started;
 function hud(){
   const w=wave(Math.min(WAVES,lastWave+1));
   const mine=R.players[me];
-  $('info').innerHTML=over?`<span class="pill">${over}</span>`:(mine?`<span class="pill">❤️ ${lives(me)}</span><span class="pill">💰 ${mine.gold}</span>`:'')+`<span class="pill">Wave ${lastWave}/${WAVES}${lastWave<WAVES?' · next: '+ARM[w.a]+(isFlyer(w)?', flying':'')+(needTower()?'':' in '+Math.ceil(waveT)+'s'):''}</span>`+(needTower()?`<span class="pill">To start, build: ${RACES[mine.race].t[1].n}</span>`:'');
+  $('info').innerHTML=over?`<span class="pill">${over}</span>`:(mine?`<span class="pill">❤️ ${lives(me)}</span><span class="pill">💰 ${mine.gold}</span>`:'')+`<span class="pill">Wave ${lastWave}/${WAVES}${lastWave<WAVES?' · next: '+ARM[w.a]+(isFlyer(w)?', flying':'')+(needTower()?'':' in '+Math.ceil(waveT)+'s'):''}</span>`+(needTower()?`<span class="pill">Build any tower to start</span>`:'');
   $('speed').dataset.v=R.speed;
   $('boss').classList.toggle('hide',!!over||lastWave>=WAVES||wave(lastWave+1).a!=3);
   if(over)endScreen();
@@ -501,6 +513,8 @@ function hud(){
   if($('board').dataset.h!=html)$('board').innerHTML=$('board').dataset.h=html;
   panel();
 }
+// show the trophy symbol if its picture file is missing
+{const im=new Image();im.onerror=()=>$('cup').style.setProperty('font-size','26px','important');im.src='assets/ui/buttons/cup.png'}
 $('cup').onclick=()=>$('board').classList.toggle('closed');
 let ended=false;
 function endScreen(){
@@ -542,7 +556,7 @@ function miniMap(){
 function mapMove(e){const q=mm.getBoundingClientRect(),{k,x,y}=miniView();camX=((e.clientX-q.left)*320/q.width-x)/k;camY=((e.clientY-q.top)*180/q.height-y)/k;clamp()}
 mm.onpointerdown=e=>{mm.setPointerCapture(e.pointerId);mapMove(e)};
 mm.onpointermove=e=>{if(mm.hasPointerCapture(e.pointerId))mapMove(e)};
-$('speed').onclick=()=>{const s=R.speed||1;write({speed:s==1?2:s==2?0:1})};
+$('speed').onclick=()=>{const s=R.speed??1;write({speed:s==1?2:s==2?0:1})};
 if($('next'))$('next').onclick=()=>{if(lastWave<WAVES)write({wave:lastWave+1})};
 
 function circle(c,x,y,r,col){c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,7);c.fill()}
