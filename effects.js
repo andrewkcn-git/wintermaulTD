@@ -13,7 +13,7 @@ function drawEffects(){
   for(const l of lanes){
     const lx=l.i*G+.5,ri=R.players[l.id].race;
     for(const f of l.fx){
-      if(f.text){const [tx,ty]=P(lx+f.x,f.y);g.font='bold 18px sans-serif';g.textAlign='center';g.lineWidth=4;g.strokeStyle='#000';g.strokeText(f.text,tx,ty-20);g.fillStyle='#ffe27a';g.fillText(f.text,tx,ty-20);continue}
+      if(f.text){const [tx,ty]=P(lx+f.x,f.y);g.font='bold 15px sans-serif';g.textAlign='center';g.lineWidth=4;g.strokeStyle='#000';g.strokeText(f.text,tx,ty-20);g.fillStyle='#ffe27a';g.fillText(f.text,tx,ty-20);continue}
       if(f.col){const p=lift(lx+f.x,f.y+.5,2),q=lift(lx+f.tx,f.ty+.5,.4);g.strokeStyle=f.col;g.lineWidth=Math.max(2,q[2]*.18);g.globalAlpha=Math.min(1,f.life*5);g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(q[0],q[1]);g.stroke();g.globalAlpha=1;continue}
       const a=lift(lx+f.x,f.y+.5,2),b=lift(lx+f.tx,f.ty+.5,.4),p=Math.min(1,Math.max(0,1-f.life/.2));
       frameAt('shot'+ri,0,a[0]+(b[0]-a[0])*p,a[1]+(b[1]-a[1])*p,b[2]*2.4,Math.atan2(b[1]-a[1],b[0]-a[0]))}
@@ -40,16 +40,10 @@ function drawHeroes(){
     const h=heroOf(l),dt=Math.min(.1,(now-h.t)/1000),dx=h.tx-h.x,dy=h.ty-h.y,d=Math.hypot(dx,dy);h.t=now;
     let pose='idle';
     if(d>.1){const m=Math.min(d,24*dt);h.x+=dx/d*m;h.y+=dy/d*m;pose='walk'}
+    else if(h.pendingWork&&Math.hypot(h.tx-h.x,h.ty-h.y)<1.2){h.work=h.pendingWork;h.pendingWork=0;pose='build'}
     else if(h.work>0){h.work-=dt;pose='build'}
     const img=heroImg(HERO[R.players[l.id].race]+'_'+pose);if(!img)continue;
-    const [gx,gy,gk]=lift(l.i*G+h.x,h.y,0);
-    const [x,y,k]=lift(l.i*G+h.x,h.y,3.5),w=k*3.8*0.8;
-    g.save();
-    g.fillStyle='rgba(0,0,0,0.35)';
-    g.beginPath();
-    g.ellipse(gx, gy+gk*0.25, w*0.3, w*0.12, 0, 0, Math.PI*2);
-    g.fill();
-    g.restore();
+    const [x,y,k]=lift(l.i*G+h.x,h.y,0),w=k*3.8;
     g.drawImage(img,(Math.floor(now/(pose=='idle'?260:130))%4)*160,0,160,160,x-w/2,y-w*.92,w,w);
   }
 }
@@ -63,5 +57,12 @@ addEventListener('load',()=>{
   RACES.forEach((r,i)=>{const b=el('button','h'+i,pick);b.innerHTML='<img src="assets/heroes/'+HERO[i]+'.png" alt="">'+r.n;
     b.onclick=()=>{race.value=i;race.dispatchEvent(new Event('change'));mark()}});mark();
   const applied=window.apply;
-  window.apply=ev=>{applied(ev);const l=lanes.find(l=>l.id==ev.p);if(l&&(ev.a=='b'||ev.a=='u')&&l.tw[ev.c]){const h=heroOf(l);h.tx=ev.c%W+2.6;h.ty=(ev.c/W|0)+2.4;h.work=1.2}};
+  window.apply=ev=>{applied(ev);const l=lanes.find(l=>l.id==ev.p);if(l&&(ev.a=='b'||ev.a=='u')&&l.tw[ev.c]){
+  const h=heroOf(l);
+  h.tx=ev.c%W+2.6;h.ty=(ev.c/W|0)+2.4;
+  // only start build animation once close enough; first tower always walks
+  const dist=Math.hypot(h.tx-h.x,h.ty-h.y);
+  h.work = dist<1.5 ? 1.2 : 0;
+  h.pendingWork = 1.2;
+}};
 });

@@ -37,7 +37,7 @@ let peek=null;   // tower type whose description is open
 function makeBar(ri){
   bar.innerHTML='';bar.dataset.race=ri;
   RACES[ri].t.forEach((q,k)=>{
-    const b=el('button','',bar);b.className='t'+k;Object.assign(b.dataset,{help:'tower',title:q.n,text:q.d+' Cost: '+q.cost+' gold.'});b.setAttribute('aria-label',q.n);
+    const b=el('button','',bar);b.className='t'+k;b.title=q.n;b.setAttribute('aria-label',q.n);
     b.innerHTML=`<img src="${portrait(ri,k)}" alt="" draggable="false">`;
     b.onpointerdown=e=>{
       e.preventDefault();b.setPointerCapture(e.pointerId);
@@ -67,7 +67,12 @@ function refresh(){
   if(!playing){info.classList.add('hide');document.body.classList.remove('info');return}
   const ri=R.players[me].race;
   if(bar.dataset.race!=ri)makeBar(ri);
-  [...bar.children].forEach((b,k)=>{b.classList.toggle('poor',R.players[me].gold<RACES[ri].t[k].cost);b.classList.toggle('on',peek===k)});
+  const hasRapid = lanes && myLane() && Object.values(myLane().tw||{}).some(t=>t.k==1);
+[...bar.children].forEach((b,k)=>{
+  b.classList.toggle('poor',R.players[me].gold<RACES[ri].t[k].cost);
+  b.classList.toggle('on',peek===k);
+  b.classList.toggle('tutorial', !hasRapid && k==1 && lastWave==0);
+});
   const tw=sel&&sel.l.tw[sel.c];
   const key=tw?'s'+[R.players[sel.l.id].race,tw.k,tw.lv]:peek!=null&&!drag?.moved?'p'+[ri,peek]:'';
   if(key!==shownInfo){

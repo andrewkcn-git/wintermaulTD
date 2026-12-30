@@ -76,6 +76,12 @@ input{user-select:text;-webkit-user-select:text}
 #panel{left:calc(var(--l) + var(--mw) + 10px);right:var(--r)!important;bottom:var(--b)!important;max-width:none!important;width:fit-content;margin-left:auto;flex-wrap:nowrap!important;overflow-x:auto;gap:4px!important;padding:4px!important;touch-action:pan-x}
 #panel button{font-size:11px!important;min-width:54px!important;min-height:48px!important;flex:none}
 #panel .card{width:72px;padding:2px!important}#panel .card span{white-space:normal;line-height:1.1}#panel img{max-height:44px;max-width:44px}#panel .act{width:48px!important;height:48px!important}
+
+#corner-btns{position:fixed;right:var(--r);top:var(--t);display:flex;gap:6px;z-index:5}
+#corner-btns button{width:48px;height:48px;min-width:48px;min-height:48px;padding:0;font-size:22px}
+#wavebanner{position:fixed;top:calc(var(--t) + 56px);left:50%;transform:translateX(-50%);background:#1a3a5ae6;border:2px solid #7fe3ff;border-radius:8px;padding:6px 18px;font:800 18px Cinzel,serif;pointer-events:none;white-space:nowrap;color:#ffe27a;z-index:6}
+#build .tutorial{box-shadow:0 0 0 4px #ffe27a,0 0 12px #ffe27a;animation:pulse 1s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 6px #ffe27a,0 0 18px #ffe27a}}
 #boss{position:fixed;top:calc(var(--t) + 56px);left:50%;transform:translateX(-50%);background:#7a1010e6;border:2px solid #ffcc55;border-radius:8px;padding:5px 14px;font:800 15px Cinzel,serif;pointer-events:none;white-space:nowrap}
 #end{position:fixed;inset:0;background:#000b;z-index:7;display:flex;align-items:center;justify-content:center;text-align:center}
 #end .box{position:static;padding:14px 24px;border-color:#c9a24b;font-size:17px}#end h2{font:800 34px Cinzel,serif;color:#ffd86b;margin:4px}#end button{min-height:48px;min-width:130px}
@@ -83,6 +89,10 @@ input{user-select:text;-webkit-user-select:text}
 #corner{position:fixed;right:var(--r);top:var(--t);display:flex;gap:6px;z-index:2;margin:0!important}
 #corner button{min-height:48px;min-width:48px}#corner .gear{width:auto}
 @media(max-height:500px){#lobby{overflow:hidden}#logo{width:27vw!important}#card{padding:8px!important;margin-top:44px!important;max-height:calc(100vh - 56px)!important}#card>*{margin:2px!important}#heroes img{height:42px!important}#card button,#card input,#card select{min-height:48px!important}#msg{font-size:11px}}
+
+#lobby #card button,#lobby #card input{min-height:44px!important;font-size:15px}
+#lobby #heroes button{width:72px!important;padding:3px}
+#lobby #heroes img{height:48px!important}
 #settings button{min-height:48px!important;margin-top:6px!important}
 /* the lobby card always scrolls if the screen is too short; in a room, hide what is no longer needed */
 #card{overflow-y:auto!important;touch-action:pan-y;min-height:0}
@@ -119,12 +129,12 @@ input{user-select:text;-webkit-user-select:text}
   <div id="msg"></div>
   </div>
 </div>
-<div id="top" class="box hide"><span id="info"></span><button id="speed">1x</button><button id="next">Send wave</button><button class="gear" aria-label="Settings">⚙</button></div>
+<div id="top" class="box hide"><span id="info"></span><button id="speed">1x</button></div>
 <div id="board" class="box hide closed"></div>
 <canvas id="mini" class="box hide"></canvas>
 <div id="panel" class="box"></div>
 <div id="settings" class="box hide"><h3>Settings</h3><label><input type="checkbox" id="gridbox">Show grid squares</label><label>Master <input type="range" min="0" max="1" step="0.05" data-vol="master"></label><label>Effects <input type="range" min="0" max="1" step="0.05" data-vol="sfx"></label><label>Ambience <input type="range" min="0" max="1" step="0.05" data-vol="ambient"></label><label><input type="checkbox" data-vol="muted">Mute all</label><p>Hold any button to see what it does.</p><button id="leave">Leave game</button><button id="done">Done</button></div>
-<button id="cup" aria-label="Scoreboard"><img src="assets/ui/scoreboard.png" alt="Scoreboard" style="width:100%;height:100%;object-fit:contain"></button><div id="boss" class="hide">⚠ Boss next wave</div><div id="end" class="hide"><div id="endbox" class="box"></div></div><div id="guide" class="box hide">How to Play is coming in the next update. Tap How to Play again to close.</div><div id="rot">Please rotate your device</div>
+<div id="corner-btns"><button id="cup" aria-label="Scoreboard"><img src="assets/ui/scoreboard.png" alt="Scoreboard" style="width:100%;height:100%;object-fit:contain"></button><button class="gear" aria-label="Settings">⚙</button></div><div id="boss" class="hide">⚠ Boss next wave</div><div id="wavebanner" class="hide"></div><div id="end" class="hide"><div id="endbox" class="box"></div></div><div id="guide" class="box hide">How to Play is coming in the next update. Tap How to Play again to close.</div><div id="rot">Please rotate your device</div>
 <script>
 // ===== PASTE YOUR FIREBASE KEYS HERE =====
 const firebaseConfig = {
@@ -221,7 +231,15 @@ function onRoom(){
     const w=wave(++lastWave);waveT=30;
     lanes.forEach(l=>{if(!out(l.id)){l.q.push({n:lastWave,left:w.count,t:0});if(mine(l.id)&&lastWave>1)R.players[l.id].gold+=10+lastWave}});
   }
-  hud();
+  
+// Wave banner
+if(lastWave>0 && $('wavebanner').dataset.w!=lastWave){
+  $('wavebanner').dataset.w=lastWave;
+  $('wavebanner').textContent='Wave '+lastWave+(wave(lastWave).a==3?' · BOSS':'');
+  $('wavebanner').classList.remove('hide');
+  setTimeout(()=>$('wavebanner').classList.add('hide'),2200);
+}
+hud();
 }
 
 // ----- lives, teams, victory -----
@@ -301,7 +319,12 @@ function act(l,a,c,k){
 
 // ----- simulation -----
 function step(){
-  if(isHost()&&lastWave<WAVES&&(waveT-=DT)<=0){waveT=30;write({wave:lastWave+1})}
+  if(isHost()&&lastWave<WAVES&&(waveT-=DT)<=0){
+  // require at least one rapid tower before wave 1
+  const needRapid = lastWave==0 && !lanes.some(l=>l.id==me && Object.values(l.tw).some(t=>t.k==1));
+  if(!needRapid){waveT=30;write({wave:lastWave+1})}
+  else waveT=0.5; // keep checking
+}
   else if(!isHost())waveT=Math.max(0,waveT-DT);
   for(const l of lanes){
     if(out(l.id)){l.cr=[];l.q=[];continue}
@@ -447,7 +470,7 @@ function hud(){
   $('speed').dataset.v=R.speed;
   $('boss').classList.toggle('hide',!!over||lastWave>=WAVES||wave(lastWave+1).a!=3);
   if(over)endScreen();
-  $('speed').textContent=R.speed+'x';$('speed').disabled=!isHost();$('next').classList.toggle('hide',!isHost());
+  $('speed').textContent=R.speed==0?'⏸':R.speed+'x';$('speed').disabled=!isHost();
   const html='<table><tr><td>Player<td>Gold<td>Kills<td>Lives</tr>'+R.order.map((id,i)=>{const p=R.players[id];return `<tr data-i="${i}">`+(out(id)?`<td colspan=4>---- OUT ---- ${esc(p.name)}`:`<td style="color:${RACES[p.race].c}">${R.team?group(id)+' ':''}${esc(p.name)}<td>${p.gold}<td>${p.kills}<td>${lives(id)}`)}).join('')+'</table>';
   if($('board').dataset.h!=html)$('board').innerHTML=$('board').dataset.h=html;
   panel();
@@ -493,7 +516,7 @@ function miniMap(){
 function mapMove(e){const q=mm.getBoundingClientRect(),{k,x,y}=miniView();camX=((e.clientX-q.left)*320/q.width-x)/k;camY=((e.clientY-q.top)*180/q.height-y)/k;clamp()}
 mm.onpointerdown=e=>{mm.setPointerCapture(e.pointerId);mapMove(e)};
 mm.onpointermove=e=>{if(mm.hasPointerCapture(e.pointerId))mapMove(e)};
-$('speed').onclick=()=>write({speed:R.speed==1?2:1});
+$('speed').onclick=()=>{const s=R.speed||1;write({speed:s==1?2:s==2?0:1})};
 $('next').onclick=()=>{if(lastWave<WAVES)write({wave:lastWave+1})};
 
 function circle(c,x,y,r,col){c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,7);c.fill()}
@@ -602,7 +625,10 @@ setInterval(()=>{
     for(const id of R.order)if(mine(id))for(const k of ['gold','kills','leak','done'])u['players/'+id+'/'+k]=R.players[id][k]||0;
     write(u);
   }
-  hud();
+  
+// Wave banner
+}
+hud();
 },50);
 (function frame(){if(lanes){clamp();draw()}requestAnimationFrame(frame)})();
 
