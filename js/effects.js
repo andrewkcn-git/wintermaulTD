@@ -13,21 +13,31 @@ function onGround(n,x,y,w,h,i=0){const img=fxImg(n);if(!img)return;const q=flat(
 // fly = travels to the target, beam = stretched from tower to target; size in squares
 const SHOTS={
   beam:{beam:'prism'},chain:{zap:true,hit:'lightning'},lance:{fly:'lance',size:6},shatter:{fly:'shard',size:4.5,hit:'shatter'},heart:{fly:'pulse',size:5,hit:'arc'},
-  archer:{fly:'arrows',size:3.5},spread:{fly:'pitchfork',size:4},net:{fly:'net',size:4.5},ballista:{fly:'ballista',size:5},
-  icicle:{fly:'icicle',size:4},nova:{fly:'frostbolt',size:4.5,hit:'novaburst'},wyrm:{fly:'frostbolt',size:6},lich:{fly:'bonespear',size:6,hit:'blizzard'},
+  archer:{fly:'arrows3',size:3.5},spread:{fly:'pitchfork',size:4},net:{fly:'net',size:4.5},ballista:{fly:'ballista',size:5},
+  icicle:{fly:'icicle',size:4},nova:{fly:'frostbolt',size:4.5,hit:'novaburst'},wyrm:{fly:'wyrmorb',size:5},lich:{fly:'bonespear',size:6,hit:'blizzard'},
   pierce:{fly:'ironbolt',size:4.5},catapult:{fly:'boulder',size:5,arc:5,hit:'blast'},harpoon:{fly:'harpoon',size:5},cauldron:{fly:'poison',size:2.5,arc:4,hit:'poison'},mortar:{fly:'shell',size:6,arc:9,hit:'fire'}
 };
 const projImages={};
 function proj(n){let i=projImages[n];if(!i){i=projImages[n]=new Image();i.src='assets/fx/proj/'+n+'.png'}return i.complete&&i.naturalWidth?i:null}
+const SHOT_SCALE=.5;   // size of everything that flies or bursts
+// where on screen a tower's shot starts: at the height of its weapon, a little towards the target
+function muzzle(f,lx,bx,by){
+  const x=lx+f.x,y=f.y+.5;
+  if(!f.gun)return lift(x,y,.6);
+  const [sx,,k]=P(x,y),front=P(x,y+1)[1],back=P(x,y-1)[1],m=SPRITES[f.gun.key],bw=2*k*fitWidth(f.gun.t);
+  const top=front-(front-back)*.07-bw*(m?m.muzzle*(m.boost||1):1),dx=bx-sx,dy=by-top,d=Math.hypot(dx,dy)||1;
+  const reachOut=m&&m.dirs>1?bw*.42:0;
+  return [sx+dx/d*reachOut,top+dy/d*reachOut*.5,k];
+}
 function impact(l,f,ri){
   const s=SHOTS[f.kind]||{},x=f.tx+.5,y=f.ty+.5,w=f.sp?f.sp*2*RANGE_SCALE*1.6:4;
-  if(s.hit=='lightning')boom(l,'lightning',x,y,4,.45);
-  else if(s.hit)boom(l,'imp_'+s.hit,x,y,w,.45);
-  else boom(l,'hit'+ri,x,y,1.8,.3);
+  if(s.hit=='lightning')boom(l,'lightning',x,y,4*SHOT_SCALE,.45);
+  else if(s.hit)boom(l,'imp_'+s.hit,x,y,w*SHOT_SCALE,.45);
+  else boom(l,'hit'+ri,x,y,1.8*SHOT_SCALE,.3);
 }
 function drawShot(l,f,lx){
-  const s=SHOTS[f.kind]||{},a=lift(lx+f.x,f.y+.5,4),b=lift(lx+f.tx,f.ty+.5,.6),p=Math.min(1,Math.max(0,1-f.life/f.dur));
-  const dx=b[0]-a[0],dy=b[1]-a[1],k=b[2];
+  const s=SHOTS[f.kind]||{},b=lift(lx+f.tx,f.ty+.5,.6),a=muzzle(f,lx,b[0],b[1]),p=Math.min(1,Math.max(0,1-f.life/f.dur));
+  const dx=b[0]-a[0],dy=b[1]-a[1],k=b[2]*SHOT_SCALE;
   if(s.beam){const img=proj(s.beam),len=Math.hypot(dx,dy);if(img){g.save();g.translate(a[0],a[1]);g.rotate(Math.atan2(dy,dx));g.drawImage(img,0,-k*.9,len,k*1.8);g.restore()}return}
   if(s.zap||!s.fly){ // jagged lightning
     g.beginPath();g.moveTo(a[0],a[1]);
@@ -36,7 +46,7 @@ function drawShot(l,f,lx){
     g.strokeStyle=f.col||'#ff5fa2';g.lineWidth=Math.max(3,k*.35);g.stroke();g.strokeStyle='#fff';g.lineWidth=Math.max(1,k*.12);g.stroke();return}
   const img=proj(s.fly);if(!img)return;
   // heavy shots fly in an arc
-  const hop=t=>[a[0]+dx*t,a[1]+dy*t-Math.sin(Math.PI*t)*(s.arc||0)*k];
+  const hop=t=>[a[0]+dx*t,a[1]+dy*t-Math.sin(Math.PI*t)*(s.arc||0)*b[2]];
   const [x,y]=hop(p),[x2,y2]=hop(Math.min(1,p+.05)),[x1,y1]=hop(Math.max(0,p-.05)),w=s.size*k,h=w*img.height/img.width;
   g.save();g.translate(x,y);g.rotate(Math.atan2(y2-y1,x2-x1));g.drawImage(img,-w/2,-h/2,w,h);g.restore();
 }

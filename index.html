@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="css/theme.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Nunito:wght@500;800&display=swap">
 <script src="js/towers.js"></script>
+<script src="js/sprites.js"></script>
 <script src="js/creeps.js"></script>
 <script src="js/combat.js"></script>
 <script src="js/effects.js"></script>
@@ -340,7 +341,7 @@ function apply(e){
   const l=lanes.find(l=>l.id==e.p);if(!l)return;
   if(e.a=='t'){if(l.tw[e.c])l.tw[e.c].mode=e.k;return}
   boom(l,{b:'build',u:'upgrade',s:'sell'}[e.a],e.c%W+1,(e.c/W|0)+1,2.0,.7);
-  if(e.a=='b'){l.tw[e.c]={k:e.k,lv:0,cd:0};quadCells(e.c).forEach(n=>l.bl[n]=e.c);reroute(l)}
+  if(e.a=='b'){l.tw[e.c]={k:e.k,lv:0,cd:0,c:e.c};quadCells(e.c).forEach(n=>l.bl[n]=e.c);reroute(l)}
   else if(l.tw[e.c]){if(e.a=='u')l.tw[e.c].lv++;else{delete l.tw[e.c];quadCells(e.c).forEach(n=>delete l.bl[n]);reroute(l)}}
 }
 // The owner checks and pays; everyone else just replays the event
@@ -600,7 +601,34 @@ function solid(img){
 }
 // width of each tower as a share of its tile: walls nearly fill it, towers grow a little with each tier
 const fitWidth=t=>t.k==WALL?.96:(t.k==ULT?.9:.8)+t.lv*.04;
+const sheets={};
+function sheet(key){let i=sheets[key];if(!i){i=sheets[key]=new Image();i.src='assets/anim/'+key+'.webp'}return i.complete&&i.naturalWidth?i:null}
+// which of the 8 rows looks from the tower at (x,y) towards (tx,ty), judged on screen
+function facing(x,y,tx,ty){const a=P(x,y),b=P(tx,ty);return (Math.round((Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI-90)/45)+8)%8}
+// which animation column to show: just after a shot, winding up for the next one, or resting
+function frameOf(t,q,m){
+  if(m.frames<2)return 0;
+  const speed=Math.max(1,R.speed),now=Date.now(),age=(now-(t.shotAt||0))*speed/1000,engaged=age<q.cd+.3;
+  if((now-(t.burstAt||0))*speed<700)return 3;
+  if(m.dirs>1)return age<.1?2:age<.22?3:engaged&&t.cd<.2?1:0;
+  if(q.cd<.55)return engaged?1+(Math.floor(now/220)%2):0;   // fast towers glow steadily instead of flickering
+  return age<.16?3:age<.3?2:engaged&&t.cd<q.cd*.45?(t.cd<q.cd*.2?2:1):0;
+}
+// draws the animated picture if this tower has one; returns the height of its top, or null
+function animated(x,y,t,ri,sx,front,back,k){
+  const key=towerFile(ri,t.k),m=SPRITES[key],img=m&&sheet(key);if(!img)return null;
+  const bw=2*k*fitWidth(t)*(m.boost||1),s=bw/m.bw,foot=front-(front-back)*.07;
+  const row=m.dirs>1&&t.ax!=null?facing(x,y,x-(t.c%W+1)+t.ax+.5,t.ay+.5):0;
+  g.drawImage(img,frameOf(t,RACES[ri].t[t.k],m)*m.fw,row*m.fh,m.fw,m.fh,sx-m.fw*s/2,foot-m.ay*s,m.fw*s,m.fh*s);
+  return foot-m.h*bw;
+}
+function badge(t,sx,head,k){
+  if(!t.lv)return;
+  if(t.lv==maxLv(t.k)){const d=Math.max(12,k*.75);if(maxBadge.complete)g.drawImage(maxBadge,sx-d/2,head-d*.6,d,d)}
+  else{g.font='bold '+Math.max(9,k*.55)+'px sans-serif';g.textAlign='center';g.lineWidth=2;g.strokeStyle='#111';g.fillStyle='#ffd21f';g.strokeText('★',sx,head);g.fillText('★',sx,head)}
+}
 function tower(x,y,t,ri){
+  {const [sx,,k]=P(x,y),head=animated(x,y,t,ri,sx,P(x,y+1)[1],P(x,y-1)[1],k);if(head!=null){badge(t,sx,head,k);return}}
   const img=art('towers/'+towerFile(ri,t.k)),[sx,sy,k]=P(x,y);
   if(!img){circle(g,sx,sy-k*.5,k,RACES[ri].c);return}
   const box=solid(img),back=P(x,y-1)[1],front=P(x,y+1)[1];
@@ -608,10 +636,7 @@ function tower(x,y,t,ri){
   // the foot of the picture sits just inside the front edge of the tile
   const top=front-(front-back)*.07-h*box.y1;
   g.drawImage(img,sx-w*(box.x0+box.x1)/2,top,w,h);
-  if(!t.lv)return;
-  const head=top+h*box.y0;
-  if(t.lv==maxLv(t.k)){const d=Math.max(12,k*.75);if(maxBadge.complete)g.drawImage(maxBadge,sx-d/2,head-d*.6,d,d)}
-  else{g.font='bold '+Math.max(9,k*.55)+'px sans-serif';g.textAlign='center';g.lineWidth=2;g.strokeStyle='#111';g.fillStyle='#ffd21f';g.strokeText('★',sx,head);g.fillText('★',sx,head)}
+  badge(t,sx,top+h*box.y0,k);
 }
 function battlefield(){
   if(!mapImg.complete||!mapImg.naturalWidth)return;
