@@ -63,7 +63,7 @@ input{user-select:text;-webkit-user-select:text}
 
 /* HUD layout: each element has its own corner */
 :root{--l:calc(6px + env(safe-area-inset-left));--r:calc(6px + env(safe-area-inset-right));--t:calc(4px + env(safe-area-inset-top));--b:calc(6px + env(safe-area-inset-bottom));--mw:clamp(160px,13.6vw,260px)}
-#top{left:var(--l)!important;top:var(--t)!important;right:calc(var(--r) + 56px);gap:5px!important;--b2:48px}
+#top{left:var(--l)!important;top:var(--t)!important;right:calc(var(--r) + 120px);gap:5px!important;--b2:48px}
 #top button{width:48px!important;height:48px!important;min-width:48px!important;min-height:48px!important}
 #info .pill{font-size:clamp(12px,1.8vmin,22px)!important;padding:4px 8px!important;white-space:nowrap}
 #cup{position:fixed;right:var(--r);top:var(--t);width:48px;height:48px;font-size:22px;padding:0;z-index:4}
@@ -79,10 +79,14 @@ input{user-select:text;-webkit-user-select:text}
 
 #corner-btns{position:fixed;right:var(--r);top:var(--t);display:flex;gap:6px;z-index:5}
 #corner-btns button{width:48px;height:48px;min-width:48px;min-height:48px;padding:0;font-size:22px}
+/* trophy and gear sit side by side in a match; the home screen has its own Settings button */
+#corner-btns #cup{position:static}
+#lobby:not(.hide)~#corner-btns{display:none}
+body:has(#board.hide) #corner-btns #cup{display:none}
 #wavebanner{position:fixed;top:calc(var(--t) + 56px);left:50%;transform:translateX(-50%);background:#1a3a5ae6;border:2px solid #7fe3ff;border-radius:8px;padding:6px 18px;font:800 18px Cinzel,serif;pointer-events:none;white-space:nowrap;color:#ffe27a;z-index:6}
 #build .tutorial{box-shadow:0 0 0 4px #ffe27a,0 0 12px #ffe27a;animation:pulse 1s infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 6px #ffe27a,0 0 18px #ffe27a}}
-#boss{position:fixed;top:calc(var(--t) + 8px);right:calc(var(--r) + 56px);background:#7a1010e6;border:2px solid #ffcc55;border-radius:8px;padding:5px 14px;font:800 13px Cinzel,serif;pointer-events:none;white-space:nowrap}
+#boss{position:fixed;top:calc(var(--t) + 8px);right:calc(var(--r) + 120px);background:#7a1010e6;border:2px solid #ffcc55;border-radius:8px;padding:5px 14px;font:800 13px Cinzel,serif;pointer-events:none;white-space:nowrap}
 #end{position:fixed;inset:0;background:#000b;z-index:7;display:flex;align-items:center;justify-content:center;text-align:center}
 #end .box{position:static;padding:14px 24px;border-color:#c9a24b;font-size:17px}#end h2{font:800 34px Cinzel,serif;color:#ffd86b;margin:4px}#end button{min-height:48px;min-width:130px}
 #guide{inset:20%;z-index:9;text-align:center}

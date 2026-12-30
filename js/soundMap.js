@@ -7,12 +7,12 @@ WM.SOUNDS={
  },
  "ui.click": {
   "files": [
-   "click_01.mp3"
+   "click.mp3"
   ]
  },
  "ui.cancel": {
   "files": [
-   "cancel_01.mp3"
+   "click.mp3"
   ]
  },
  "ui.denied": {

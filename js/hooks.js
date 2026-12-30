@@ -8,8 +8,9 @@ function tag(b){if(b.dataset.help)return;const c=b.classList;
   if(WM.HELP[k])b.dataset.help=k}
 const tagAll=()=>document.querySelectorAll('button').forEach(tag);
 tagAll();new MutationObserver(tagAll).observe(document.body,{childList:true,subtree:true});
-addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.getAttribute('aria-disabled')=='true'||/upgrade|sell/.test(b.className))return;
-  play(/cancel/.test(b.className)||b.id=='done'||b.id=='tclose'?'ui.cancel':'ui.click')});
+// one click sound for every button and tick box (build icons click as soon as they are touched)
+addEventListener('click',e=>{const b=e.target.closest('button,input[type=checkbox]');
+  if(b&&!b.closest('#build')&&b.getAttribute('aria-disabled')!='true')play('ui.click')});
 document.addEventListener('pointerdown',e=>{if(e.target.closest('#build button'))play('ui.click')},true);
 // towers: play a shot when a tower's attack counter goes up (your own lane only)
 const SHOT={beam:'impacts.magic',chain:'towers.thunder',lance:'impacts.magic',shatter:'impacts.magic',heart:'towers.thunder',archer:'towers.arrow',spread:'towers.arrow',net:'towers.wind',ballista:'towers.arrow',icicle:'towers.icicle',nova:'impacts.ice',wyrm:'towers.barrage',obelisk:'impacts.ice',lich:'towers.barrage',pierce:'towers.arrow',catapult:'towers.cannon',harpoon:'towers.wind',cauldron:'towers.poison',mortar:'towers.fire'};
