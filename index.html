@@ -148,6 +148,8 @@ body:has(#board.hide) #corner-btns #cup{display:none}
 }
 /* tower bar stays in the bottom right corner, also while a description is open */
 #build{position:fixed!important;left:auto!important;top:auto!important;right:var(--r)!important;bottom:var(--b)!important;transform:none!important;margin:0!important;justify-content:flex-end!important}
+/* in a room on a short screen, keep the card below the buttons in the top corner */
+@media(max-height:500px){html body #lobby.inroom:not(.hide){padding-top:64px!important}html body #lobby.inroom #card{max-height:calc(100dvh - 72px)!important}}
 </style>
 </head>
 <body>
@@ -160,6 +162,7 @@ body:has(#board.hide) #corner-btns #cup{display:none}
   <div id="room" class="hide">
     <h1 id="rc"></h1><div id="who"></div>
     <label><input type="checkbox" id="bot" checked> Add Benchmark Bot</label>
+    <label><input type="checkbox" id="bot2" checked> Add Elite Bot</label>
     <label><input type="checkbox" id="team"> 2v2 teams (1+2 vs 3+4)</label>
     <div><button id="start">Start match</button></div>
   </div>
@@ -222,7 +225,7 @@ $('create').onclick=async()=>{
   if(!db)return;
   const A='ABCDEFGHJKLMNPQRSTUVWXYZ';
   do{code=[0,0,0,0].map(()=>A[Math.random()*A.length|0]).join('');ref=db.ref('rooms/'+code)}while((await ref.get()).exists());
-  await ref.set({state:'lobby',speed:1,bot:true,players:{[me]:{...myPlayer(),t:0}}});listen();
+  await ref.set({state:'lobby',speed:1,bot:true,bot2:true,players:{[me]:{...myPlayer(),t:0}}});listen();
 };
 $('join').onclick=async()=>{
   if(!db)return;
@@ -236,16 +239,18 @@ $('join').onclick=async()=>{
   if(res.committed&&res.snapshot.child('players/'+me).exists()){ref=r;listen()}
   else $('msg').textContent='Room not found, full, or already started.';
 };
-$('solo').onclick=()=>{R={state:'lobby',speed:1,bot:true,players:{[me]:myPlayer()}};code='SOLO';$('bot').checked=true;onRoom()};
+$('solo').onclick=()=>{R={state:'lobby',speed:1,bot:true,bot2:true,players:{[me]:myPlayer()}};code='SOLO';$('bot').checked=$('bot2').checked=true;onRoom()};
 
-const humans=()=>Object.keys(R.players).filter(id=>id!='bot'&&!R.players[id].gone).sort((a,b)=>R.players[a].t-R.players[b].t);
+const isBot=id=>id.startsWith('bot');
+const humans=()=>Object.keys(R.players).filter(id=>!isBot(id)&&!R.players[id].gone).sort((a,b)=>R.players[a].t-R.players[b].t);
 const isHost=()=>humans()[0]==me;
-const mine=id=>id==me||(id=='bot'&&isHost());
+const mine=id=>id==me||(isBot(id)&&isHost());
 $('race').onchange=()=>{if(R&&R.state=='lobby')write({['players/'+me+'/race']:+$('race').value})};
-for(const k of ['bot','team'])$(k).onchange=()=>write({[k]:$(k).checked});
+for(const k of ['bot','bot2','team'])$(k).onchange=()=>write({[k]:$(k).checked});
 $('start').onclick=()=>{
-  const order=humans(),u={state:'play',bot:$('bot').checked,team:$('team').checked};
+  const order=humans(),u={state:'play',bot:$('bot').checked,bot2:$('bot2').checked,team:$('team').checked};
   if(u.bot){order.push('bot');u['players/bot']=newPlayer('Bot',1)}
+  if(u.bot2){order.push('bot2');u['players/bot2']=newPlayer('Elite Bot',ELITE_RACE)}
   if(u.team&&order.length!=4){$('msg').textContent='2v2 needs exactly 4 players (the bot counts).';return}
   u.order=order;write(u);
 };
@@ -255,7 +260,7 @@ function onRoom(){
     $('entry').classList.add('hide');$('room').classList.remove('hide');$('lobby').classList.add('inroom');
     $('rc').textContent=code;
     $('who').innerHTML=humans().map(id=>esc(R.players[id].name)+' ('+RACES[R.players[id].race].n+')').join('<br>');
-    for(const k of ['bot','team']){if(!isHost())$(k).checked=!!R[k];$(k).disabled=!isHost()}
+    for(const k of ['bot','bot2','team']){if(!isHost())$(k).checked=!!R[k];$(k).disabled=!isHost()}
     $('start').classList.toggle('hide',!isHost());
     return;
   }
@@ -291,8 +296,11 @@ function checkEnd(){
   if(over)return;
   const all=[...new Set(R.order.map(group))],alive=all.filter(g=>R.order.some(id=>group(id)==g&&!out(id)));
   const label=g=>R.team?'Team '+g:esc(R.players[g].name);
+  // bots dying never ends the match: it runs to the last wave while a person is still standing
+  const people=all.filter(g=>R.order.some(id=>group(id)==g&&!isBot(id)));
   if(!alive.length)over='Every lane has fallen';
-  else if(all.length>1&&alive.length==1)over=label(alive[0])+' wins!';
+  else if(!alive.some(g=>people.includes(g)))over=label(alive[0])+' wins!';
+  else if(people.length>1&&alive.length==1)over=label(alive[0])+' wins!';
   else if(lastWave==WAVES&&R.order.every(id=>out(id)||R.players[id].done)){
     const best=R.order.filter(id=>!out(id)).sort((a,b)=>lives(b)-lives(a)||R.players[b].kills-R.players[a].kills)[0];
     over=label(group(best))+' wins!';
@@ -361,7 +369,7 @@ function act(l,a,c,k){
 // ----- simulation -----
 function step(){
   // the first wave counts down 10 seconds from the first building a player places
-  if(!started&&lanes.some(l=>l.id!='bot'&&Object.keys(l.tw).length))started=true;
+  if(!started&&lanes.some(l=>!isBot(l.id)&&Object.keys(l.tw).length))started=true;
   if(lastWave==0&&!started)waveT=10;
   else if(isHost()){if(lastWave<WAVES&&(waveT-=DT)<=0){waveT=30;write({wave:lastWave+1})}}
   else waveT=Math.max(0,waveT-DT);
@@ -400,6 +408,39 @@ function botTurn(){
   const up=Object.keys(l.tw).filter(c=>l.tw[c].lv<maxLv(l.tw[c].k)).sort((a,b)=>l.tw[a].lv-l.tw[b].lv)[0];
   if(free!=null&&(built<20||up==null||built%2))act(l,'b',free,built%5==4?3:built%3==2?2:1);
   else if(up!=null)act(l,'u',+up);
+}
+
+// Elite bot: a tighter maze. Its towers stay in the middle, where they reach the flyers and both sides of the path;
+// the 4 squares nearest each edge only ever get walls.
+const ELITE_RACE=2,EDGE=4;
+const atEdge=x=>x<EDGE||x+2>W-EDGE;
+const ELITE_PLAN=(()=>{const rows=[];
+  for(let y=34,n=0;y<=82;y+=4,n++){const xs=[];for(let i=0;i<11;i++)xs.push(n%2?2+i*2:i*2);rows.push({y,xs})}
+  // middle rows first; inside a row, the squares nearest the middle first
+  rows.sort((a,b)=>Math.abs(a.y-56)-Math.abs(b.y-56));
+  return rows.map(r=>r.xs.sort((a,b)=>Math.abs(a+1-MID)-Math.abs(b+1-MID)).map(x=>r.y*W+x))})();
+function eliteTurn(){
+  const l=lanes.find(l=>l.id=='bot2');if(!l||!isHost()||out('bot2'))return;
+  const p=R.players.bot2,types=RACES[p.race].t,have=k=>Object.values(l.tw).filter(t=>t.k==k).length;
+  const towers=Object.values(l.tw).filter(t=>t.k!=WALL).length;
+  const price=c=>cost(types[l.tw[c].k],l.tw[c].lv+1);
+  const up=Object.keys(l.tw).filter(c=>l.tw[c].k!=WALL&&l.tw[c].lv<maxLv(l.tw[c].k)).sort((a,b)=>price(a)-price(b))[0];
+  // the maze grows one row at a time: tower squares in the middle, wall squares at the edges
+  let mid=null,edge=null;
+  for(const row of ELITE_PLAN){
+    const free=row.filter(c=>!l.tw[c]&&canBuild(l,c));
+    mid??=free.find(c=>!atEdge(c%W));edge??=free.find(c=>atEdge(c%W));
+    if(mid!=null&&edge!=null)break;
+  }
+  const walls=Object.keys(l.tw).length-towers,wallDue=edge!=null&&towers>=3&&walls<towers+2;
+  if(wallDue){act(l,'b',edge,WALL);return}
+  // upgrading beats building once there is a core of towers
+  if(up!=null&&towers>=8&&p.gold>=price(up)&&(mid==null||!l.built)){l.built=true;act(l,'u',+up);return}
+  if(mid==null){if(edge!=null)act(l,'b',edge,WALL);return}
+  // which tower: a mix of area damage, anti-air and armour breaking, and the ultimate now and then
+  let k=[1,1,2,3,1,4,2,3][towers%8];
+  if(towers>=10&&have(ULT)<1+Math.floor(towers/14))k=ULT;
+  if(p.gold>=cost(types[k],0)){act(l,'b',mid,k);l.built=false}
 }
 
 // ----- drawing and touch -----
@@ -681,7 +722,7 @@ setInterval(()=>{
   const now=Date.now(),dt=(now-last)/1000;last=now;
   if(!lanes||over)return;
   acc=Math.min(60,acc+dt*R.speed);
-  while(acc>=DT&&!over){acc-=DT;step();if((botT+=DT)>=.8){botT=0;botTurn()}}
+  while(acc>=DT&&!over){acc-=DT;step();if((botT+=DT)>=.8){botT=0;botTurn();eliteTurn()}}
   if((syncT+=dt)>.5||over){
     syncT=0;const u={};
     for(const id of R.order)if(mine(id))for(const k of ['gold','kills','leak','done'])u['players/'+id+'/'+k]=R.players[id][k]||0;

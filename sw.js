@@ -1,4 +1,4 @@
-const C='wm-v8';
+const C='wm-v9';
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil(clients.claim()));
 // network first so updates arrive; saved copy when offline

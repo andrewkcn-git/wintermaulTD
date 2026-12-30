@@ -16,8 +16,11 @@ const LATE={from:30,hp:1.07,ramp:.02,speed:.012,extra:3,gold:12};
 function wave(n){
   const a=n%5?(n-1)%3:3,boss=a==3,m=Math.max(0,n-LATE.from),base=Math.min(n,LATE.from);
   const hp=22*Math.pow(1.18,base-1)*(boss?9:1)*(n<=6?.75:1)*Math.pow(LATE.hp,m)*(1+LATE.ramp*m);
-  return {n,a,count:boss?2+Math.floor(m/10):14+Math.floor(m/LATE.extra),hp:Math.round(hp),spd:[4,3.2,2.6,2.2][a]*(1+LATE.speed*m),gold:(1+(n>>2))*(boss?6:1)};
+  const flies=isFlyer({n,a});
+  return {n,a,count:boss?2+Math.floor(m/10):14+Math.floor(m/LATE.extra),hp:Math.round(hp*(!flies?HP_MOD.ground:boss?HP_MOD.flyingBoss:1)),spd:[4,3.2,2.6,2.2][a]*(1+LATE.speed*m),gold:(1+(n>>2))*(boss?6:1)};
 }
+// health changes: every ground enemy and ground boss is tougher, flying bosses are weaker
+const HP_MOD={ground:1.2,flyingBoss:.8};
 const waveBonus=n=>10+n+Math.max(0,n-LATE.from)*LATE.gold;
 
 // kind = how the tower behaves (see combat.js). air:true = can hit flying enemies.
