@@ -54,7 +54,7 @@ const RACES=[
   'Bosses: put the Royal Ballista beside a banner and set it to Strongest.'],
  t:[
   {n:'Wooden Palisade',kind:'wall',cost:5,d:'The cheapest wall in the game. Blocks ground enemies.'},
-  {n:'Archer Post',kind:'archer',cost:12,dmg:13,rg:3,cd:.7,air:true,d:'Cheap, fast arrows. Every 5th shot is a volley that hits up to 4 enemies close together.'},
+  {n:'Archer Post',kind:'archer',cost:12,dmg:13,rg:3,cd:.7,air:true,d:'Cheap, fast arrows that spread: up to 2 nearby enemies take half damage. Every 5th shot is a volley that hits up to 4 enemies close together.'},
   {n:'Pitchfork Launcher',kind:'spread',cost:35,dmg:27,rg:3.2,cd:.9,hits:3,d:'Throws pitchforks into a group, hitting up to 3 enemies. Every 4th throw is a wide volley that hits up to 7. Ground only.',up:'Hits 4 enemies instead of 3.'},
   {n:'Hunter\'s Net Crossbow',kind:'net',cost:60,dmg:50,rg:4,cd:1,air:true,anti:true,d:'Picks flyers first. The net stops a flyer for 1.5 s and drags it down for 2.5 s so ground towers can hit it. Bosses cannot be netted. Half damage to ground enemies.'},
   {n:'War Banner',kind:'banner',cost:50,rg:3,speed:.2,boost:.1,d:'Does not attack. Nearby towers attack 20% faster and hit 10% harder. Every 15 s it rallies for 4 s, doubling the bonus. Only the strongest banner counts.',up:'30% faster and 15% harder.'},

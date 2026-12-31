@@ -23,6 +23,7 @@ const airborne=m=>m.air&&!(m.gt>0);
 // Effects wait until the projectile arrives: while delay is set they are queued, not applied.
 let delay=0,due=null;
 const later=f=>delay?due.push({t:delay,f}):f();
+const HOP=.3;   // seconds between chain lightning bounces
 const flight=k=>k=='catapult'||k=='mortar'?.75:k=='cauldron'?.6:.4;
 function slow(m,amount,time,ri){
   if(delay)return later(()=>slow(m,amount,time,ri));
@@ -73,7 +74,7 @@ function inLine(list,x,y,aim,len){
 }
 let firing='',gun=null;   // the tower shooting now, so the picture matches it
 function shot(l,x,y,m,sp=0,col){const life=flight(firing);const g0=gun&&x==gun.x&&y==gun.y?gun:null;   // is this shot leaving the tower itself?
-  l.fx.push({x,y,m,tx:m.x,ty:m.y,sp,col,kind:firing,life,dur:life,gun:g0})}
+  l.fx.push({x,y,m,from:firing=='chain'&&!(gun&&x==gun.x&&y==gun.y)?l.cr.find(o=>o.x==x&&o.y==y):null,tx:m.x,ty:m.y,sp,col,kind:firing,life:firing=='chain'?delay+HOP:life,dur:firing=='chain'?HOP:life,gun:g0})}
 function shout(l,x,y,text){l.fx.push({x,y,tx:x,ty:y,text,life:1.2})}
 
 function banners(l,race){
@@ -123,7 +124,7 @@ function towersTick(l,ri){
       case 'chain':{
         let from=aim,mult=1,px=x,py=y;const done=new Set();
         for(let j=0;from&&j<=q.jumps+t.lv*2-1;j++){
-          done.add(from);hit(from,mult);shot(l,px,py,from,0,race.c);
+          done.add(from);delay=j*HOP;hit(from,mult);shot(l,px,py,from,0,race.c);
           if((from.ch=(from.ch||0)+1)>=5){from.ch=0;for(const m of near(all,from.x,from.y,3))hit(m,1);shot(l,from.x,from.y,from,1.5)}
           px=from.x;py=from.y;mult*=.8;
           from=near(all,px,py,4).filter(m=>!done.has(m)).sort((a,b)=>Math.hypot(a.x-px,a.y-py)-Math.hypot(b.x-px,b.y-py))[0];
@@ -138,6 +139,8 @@ function towersTick(l,ri){
       case 'heart':hit(aim);shot(l,x,y,aim);break;
       case 'archer':
         for(const m of t.n%5==0?[aim,...near(all,aim.x,aim.y,3).filter(m=>m!==aim).slice(0,3)]:[aim]){hit(m);shot(l,x,y,m)}
+        // the three arrows spread: up to 2 close neighbours take half damage
+        if(t.n%5)for(const m of near(all,aim.x,aim.y,2).filter(m=>m!==aim).slice(0,2))hit(m,.5);
         break;
       case 'spread':{
         const many=t.n%4==0?7:q.hits+t.lv;

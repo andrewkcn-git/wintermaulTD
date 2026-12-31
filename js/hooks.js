@@ -19,7 +19,7 @@ towersTick=(l,ri)=>{const before={};for(const c in l.tw)before[c]=l.tw[c].n||0;t
   if(l.id!=me)return;for(const c in l.tw)if((l.tw[c].n||0)>before[c])play(SHOT[RACES[ri].t[l.tw[c].k].kind])};
 const fx=boom;
 boom=(l,n,...r)=>{fx(l,n,...r);if(l.id!=me)return;
-  const k={build:'economy.build',upgrade:'economy.upgrade',sell:'economy.sell',coin:'economy.coins',alert:'enemies.leak',die3:'enemies.roar'}[n]||(n.startsWith('die')&&'enemies.death')||((n=='hit2'||n=='imp_novaburst'||n=='imp_blizzard')&&'impacts.ice')||(n=='hit1'&&'impacts.arrow');
+  const k={build:'economy.build',upgrade:'economy.upgrade',sell:'economy.sell',coin:'economy.coins',mortar:'towers.cannon',alert:'enemies.leak',die3:'enemies.roar'}[n]||(n.startsWith('die')&&'enemies.death')||((n=='hit2'||n=='imp_novaburst'||n=='imp_blizzard')&&'impacts.ice')||(n=='hit1'&&'impacts.arrow');
   if(k)play(k)};
 let wv=0,done=false;const h=hud;
 hud=()=>{h();if(lastWave>wv){wv=lastWave;play('game.wave_start');if(wave(wv).a==3)setTimeout(()=>play('enemies.roar'),600)}

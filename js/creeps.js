@@ -5,13 +5,16 @@ const CREEPS={
   skeleton:['undead/skeleton_warrior',10,2.2], ghoul:['undead/ghoul',10,2],
   wolf:['beasts/dire_wolf',10,1.9], hound:['beasts/bone_hound',10,2],
   wraith:['spirits/frost_wraith',10,2.3], shaman:['casters/necro_shaman',10,2.3], warlock:['casters/warlock',10,2.5],
-  knight:['elites/undead_knight',10,2.6], rider:['elites/death_knight_rider',10,3]
+  knight:['elites/undead_knight_front',8,2.6], rider:['elites/death_knight_rider',10,3]
 };
 for(const n of ['shadow','frost','fire','void','spectral'])CREEPS['wyvern_'+n]=['flyers/wyvern_'+n,9,2.4];
 for(const n of ['moss','frost','magma','void','forest'])CREEPS['golem_'+n]=['golems/golem_'+n,8,2.8];
 // lords and dragons are drawn from several directions: frames to use when walking down, up, sideways
 for(const n of ['frost','fire','void','nature','holy'])CREEPS['lord_'+n]=['lords/knight_'+n,8,3.4,{down:[0,1],up:[4,5],side:[2,3]}];
 for(const n of ['frost','magma','void'])CREEPS['dragon_'+n]=['bosses/dragon_'+n,7,4.6,{down:[0],up:[4],side:[6]}];
+// newer art: its own 8-frame sheet for walking down and for walking sideways
+CREEPS.lord_frost=['lords/knight_frost_front',8,3.4];
+const SIDE={knight:'elites/undead_knight_side',lord_frost:'lords/knight_frost_side'};
 CREEPS.phoenix=['phoenix/phoenix_fly_up',6,3.8];
 
 for(const [n,h] of [['archer',2.2],['zombie',2.1],['abomination',3],['lich',2.8],['banshee',2.4],['brute',2.6],['bat',1.8],['spider',1.7]])CREEPS[n]=['undead/'+n,12,h];
@@ -64,6 +67,7 @@ function creep(x,y,m){
     if(pose.dir=='side')file='phoenix/phoenix_fly_side';
     else{flip=false;if(pose.dir=='down')turn=Math.PI}
   }
+  if(pose.dir=='side'&&SIDE[name])file=SIDE[name];
   const [sx,sy,k]=P(x,y),img=creepImage(file),h=k*size*1.25;
   shade(x,y,size*.4);
   // status: a faint mist at the feet (about 80% see-through)
