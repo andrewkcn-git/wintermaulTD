@@ -31,11 +31,14 @@ function muzzle(f,lx,bx,by){
 }
 function impact(l,f,ri){
   const s=SHOTS[f.kind]||{},x=f.tx+.5,y=f.ty+.5,w=f.sp?f.sp*2*RANGE_SCALE*1.6:4;
-  if(s.hit=='lightning')boom(l,'lightning',x,y,4*SHOT_SCALE,.7);
+  const mist={poison:'poison',novaburst:'blue',blizzard:'blue'}[s.hit];
+  if(mist)boom(l,'mist_'+mist,x,y,w*SHOT_SCALE,.8);
+  else if(s.hit=='lightning')boom(l,'lightning',x,y,4*SHOT_SCALE,.7);
   else if(s.hit)boom(l,'imp_'+s.hit,x,y,w*SHOT_SCALE,.75);
   else boom(l,'hit'+ri,x,y,1.8*SHOT_SCALE,.5);
 }
 function drawShot(l,f,lx){
+  if(f.m&&f.m.hp>0){f.tx=f.m.x;f.ty=f.m.y}   // follow the moving target
   const s=SHOTS[f.kind]||{},b=lift(lx+f.tx,f.ty+.5,.6),a=muzzle(f,lx,b[0],b[1]),p=Math.min(1,Math.max(0,1-f.life/f.dur));
   const dx=b[0]-a[0],dy=b[1]-a[1],k=b[2]*SHOT_SCALE;
   if(s.beam){const img=proj(s.beam),len=Math.hypot(dx,dy);if(img){g.save();g.translate(a[0],a[1]);g.rotate(Math.atan2(dy,dx));g.drawImage(img,0,-k*.9,len,k*1.8);g.restore()}return}
@@ -63,7 +66,8 @@ function drawEffects(){
     if(p>=1){vfx.splice(i,1);continue}
     const [x,y,k]=lift(v.l.i*G+v.x,v.y,.6);
     g.globalAlpha=p>.7?(1-p)/.3:1;
-    if(v.n.startsWith('imp_')){ // one picture that bursts outwards and fades
+    if(v.n.startsWith('mist_')){const img=fxImg(v.n);if(img){const w=k*v.w;g.globalAlpha=.3*(1-p);g.drawImage(img,x-w/2,y-w/3,w,w*2/3)}}
+    else if(v.n.startsWith('imp_')){ // one picture that bursts outwards and fades
       const img=proj(v.n.slice(4));if(img){const w=k*v.w*(.55+.45*Math.min(1,p*2)),h=w*img.height/img.width;g.globalAlpha=1-p*p;g.drawImage(img,x-w/2,y-h/2,w,h)}
     }else{const img=fxImg(v.n);if(img)frameAt(v.n,Math.floor(p*img.width/img.height),x,y,k*v.w)}
     g.globalAlpha=1}

@@ -20,18 +20,25 @@ function spawnCreep(l,w){
 const airborne=m=>m.air&&!(m.gt>0);
 
 // ----- status effects -----
+// Effects wait until the projectile arrives: while delay is set they are queued, not applied.
+let delay=0,due=null;
+const later=f=>delay?due.push({t:delay,f}):f();
+const flight=k=>k=='catapult'||k=='mortar'?.75:k=='cauldron'?.6:.4;
 function slow(m,amount,time,ri){
+  if(delay)return later(()=>slow(m,amount,time,ri));
   if(ri==2)time*=1.5;
   if(m.st<=0||amount>=m.sl){m.sl=amount;m.st=Math.max(m.st,time)}
 }
 // bosses are never frozen, only slowed; heavy enemies thaw twice as fast; nothing can be chain-frozen
 function freeze(m,time){
+  if(delay)return later(()=>freeze(m,time));
   if(m.a==3){if(m.st<=0||m.sl<.6){m.sl=.6;m.st=1}return}
   if(m.immune>0)return;
   if(m.a==2)time/=2;
   m.fz=time;m.immune=time+2;
 }
 function hurt(m,amount,pen){
+  if(delay)return later(()=>hurt(m,amount,pen));
   const armour=ARMOUR[m.a]*(1-pen)-(m.bt>0?m.br:0);
   m.hp-=amount*(1-armour);
 }
@@ -47,7 +54,7 @@ function creepTick(m){
   if(m.au>0){m.au-=DT;if((m.perm=(m.perm||0)+DT)>=3){m.perm=0;freeze(m,1)}}else m.perm=0;
   return speed;
 }
-function poison(m,dps){m.stacks=Math.min(3,(m.stacks||0)+1);m.pdps=Math.max(m.pdps||0,dps);m.pz=4}
+function poison(m,dps){if(delay)return later(()=>poison(m,dps));m.stacks=Math.min(3,(m.stacks||0)+1);m.pdps=Math.max(m.pdps||0,dps);m.pz=4}
 // called once for each creep that dies
 function creepDied(l,m){
   if(!(m.stacks>0))return;
@@ -65,8 +72,8 @@ function inLine(list,x,y,aim,len){
   return list.filter(m=>{const px=m.x-x,py=m.y-y,along=px*ux+py*uy;return m===aim||(m.hp>0&&along>0&&along<=len&&Math.abs(px*uy-py*ux)<=1)});
 }
 let firing='',gun=null;   // the tower shooting now, so the picture matches it
-function shot(l,x,y,m,sp=0,col){const life=firing=='catapult'||firing=='mortar'?.75:firing=='cauldron'?.6:.4;const g0=gun&&x==gun.x&&y==gun.y?gun:null;   // is this shot leaving the tower itself?
-  l.fx.push({x,y,tx:m.x,ty:m.y,sp,col,kind:firing,life,dur:life,gun:g0})}
+function shot(l,x,y,m,sp=0,col){const life=flight(firing);const g0=gun&&x==gun.x&&y==gun.y?gun:null;   // is this shot leaving the tower itself?
+  l.fx.push({x,y,m,tx:m.x,ty:m.y,sp,col,kind:firing,life,dur:life,gun:g0})}
 function shout(l,x,y,text){l.fx.push({x,y,tx:x,ty:y,text,life:1.2})}
 
 function banners(l,race){
@@ -82,7 +89,10 @@ function banners(l,race){
 
 function towersTick(l,ri){
   const race=RACES[ri],flags=banners(l,race),RS=2*RANGE_SCALE;
+  due=l.due||(l.due=[]);
+  l.due=due=due.filter(d=>{if((d.t-=DT)>1e-6)return true;d.f();return false});
   for(const c in l.tw){
+    delay=0;
     const t=l.tw[c],q=race.t[t.k];
     if(q.kind=='wall'||q.kind=='banner')continue;
     const [x,y]=centre(+c),range=reach(q,t.lv);
@@ -103,6 +113,7 @@ function towersTick(l,ri){
     // racial passives
     const bonus=ri==0&&t.n%10==0?2:ri==3&&t.n%5==0?1.3:1;
     const hit=(m,mult=1,pen=race.pen)=>hurt(m,dmg*bonus*mult*(q.anti&&!airborne(m)?.5:1),pen);
+    delay=['beam','chain','obelisk'].includes(q.kind)?0:flight(q.kind);
     switch(q.kind){
       case 'beam':{
         if(t.tg!==aim){t.tg=aim;t.ramp=0}else t.ramp++;
@@ -123,7 +134,7 @@ function towersTick(l,ri){
         if(t.n%4==0){for(const m of inLine(all,x,y,aim,range*1.3))hit(m);shot(l,x,y,aim,0,'#fff')}else{hit(aim);shot(l,x,y,aim)}
         break;
       case 'shatter':
-        hit(aim);aim.fr=Math.min(3,(aim.fr||0)+1);aim.br=q.brk+t.lv*.07+(aim.fr>=3?.15:0);aim.bt=aim.a==3?2:4;shot(l,x,y,aim,0,'#ff9fd0');break;
+        hit(aim);later(()=>{aim.fr=Math.min(3,(aim.fr||0)+1);aim.br=q.brk+t.lv*.07+(aim.fr>=3?.15:0);aim.bt=aim.a==3?2:4});shot(l,x,y,aim,0,'#ff9fd0');break;
       case 'heart':hit(aim);shot(l,x,y,aim);break;
       case 'archer':
         for(const m of t.n%5==0?[aim,...near(all,aim.x,aim.y,3).filter(m=>m!==aim).slice(0,3)]:[aim]){hit(m);shot(l,x,y,m)}
@@ -134,7 +145,7 @@ function towersTick(l,ri){
         break;
       }
       case 'net':
-        hit(aim);if(aim.air&&aim.a!=3){freeze(aim,1.5);aim.gt=2.5}shot(l,x,y,aim,0,'#e8d9a0');break;
+        hit(aim);if(aim.air&&aim.a!=3){freeze(aim,1.5);later(()=>aim.gt=2.5)}shot(l,x,y,aim,0,'#e8d9a0');break;
       case 'ballista':
         for(const m of inLine(all,x,y,aim,range))hit(m,m.a>1?1.5:1);shot(l,x,y,aim,0,'#ffd86b');break;
       case 'icicle':
@@ -155,7 +166,7 @@ function towersTick(l,ri){
         for(const m of near(all,aim.x,aim.y,q.splash*RS))hit(m);
         if(aim.a<2)freeze(aim,.8);shot(l,x,y,aim,q.splash);break;
       case 'harpoon':
-        hit(aim);if(aim.air&&aim.a!=3){aim.gt=2;slow(aim,.4,2,ri)}shot(l,x,y,aim,0,'#bbb');break;
+        hit(aim);if(aim.air&&aim.a!=3){later(()=>aim.gt=2);slow(aim,.4,2,ri)}shot(l,x,y,aim,0,'#bbb');break;
       case 'cauldron':
         for(const m of near(all,aim.x,aim.y,q.splash*RS))poison(m,q.poison*power*bonus);
         shot(l,x,y,aim,q.splash,'#7dff5a');break;
@@ -164,12 +175,16 @@ function towersTick(l,ri){
         shot(l,x,y,aim,q.splash);break;
     }
   }
+  delay=0;
 }
 
 // the ultimate towers' timed specials: they wait until there is something to hit
+
 function ability(l,t,q,ri,x,y,dmg,canHit){
   if((t.ab=(t.ab??q.every)-DT)>0)return;
   const range=reach(q,t.lv),pen=RACES[ri].pen;
+  firing=q.kind;gun={x,y,t,key:towerFile(ri,t.k)};
+  delay=q.kind=='lich'?0:flight(firing);
   const toughest=list=>list.sort((a,b)=>b.hp-a.hp);
   if(q.kind=='lich'){
     const list=l.cr.filter(m=>m.hp>0&&!airborne(m));if(!list.length)return;

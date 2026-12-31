@@ -66,14 +66,15 @@ function creep(x,y,m){
   }
   const [sx,sy,k]=P(x,y),img=creepImage(file),h=k*size*1.25;
   shade(x,y,size*.4);
-  // status rings: frozen, poisoned, armour broken
-  for(const [on,col] of [[m.fz>0,'#8fe8ffaa'],[m.stacks>0,'#6cff4a88'],[m.bt>0,'#ff6ab088']])if(on){g.fillStyle=col;g.beginPath();g.ellipse(sx,sy,k*size*.45,k*size*.3,0,0,7);g.fill()}
+  // status: a faint mist at the feet (about 80% see-through)
+  for(const [on,name] of [[m.fz>0||m.st>0,'blue'],[m.stacks>0,'poison'],[m.bt>0,'blood']]){const mist=on&&fxImg('mist_'+name);
+    if(mist){const w=k*size*1.3;g.globalAlpha=.22;g.drawImage(mist,sx-w/2,sy+k*.4-w*.45,w,w*2/3);g.globalAlpha=1}}
   const up=m.air&&!(m.gt>0)?k*1.5:0;
   let top=sy+k*.4-h-up;
   if(img){
     const fw=img.width/count,w=h*fw/img.height;
     g.save();g.translate(sx,sy+k*.4-h/2-up);g.rotate(turn);if(flip)g.scale(-1,1);
-    const cold=m.fz>0?.62:m.st>0?.42:0;
+    const cold=m.fz>0?.3:m.st>0?.15:0;
     if(cold)g.drawImage(tinted(img,frame*fw,fw,cold),-w/2,-h/2,w,h);
     else g.drawImage(img,frame*fw,0,fw,img.height,-w/2,-h/2,w,h);
     g.restore();

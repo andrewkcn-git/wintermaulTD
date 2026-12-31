@@ -10,14 +10,14 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="css/hud.css?v=12">
-<link rel="stylesheet" href="css/theme.css?v=12">
+<link rel="stylesheet" href="css/hud.css?v=13">
+<link rel="stylesheet" href="css/theme.css?v=13">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Nunito:wght@500;800&display=swap">
-<script src="js/towers.js?v=12"></script>
-<script src="js/sprites.js?v=12"></script>
-<script src="js/creeps.js?v=12"></script>
-<script src="js/combat.js?v=12"></script>
-<script src="js/effects.js?v=12"></script>
+<script src="js/towers.js?v=13"></script>
+<script src="js/sprites.js?v=13"></script>
+<script src="js/creeps.js?v=13"></script>
+<script src="js/combat.js?v=13"></script>
+<script src="js/effects.js?v=13"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
@@ -399,7 +399,7 @@ function step(){
     }
     l.cr=l.cr.filter(m=>!m.leaked);
     towersTick(l,p.race);
-    l.cr=l.cr.filter(m=>{if(m.hp>0)return true;creepDied(l,m);boom(l,'die'+m.a,m.x+.5,m.y+.5,m.a==3?5:2.4,.55);if(mine(l.id))boom(l,'coin',m.x+.5,m.y,2,.6);if(mine(l.id)){p.kills++;p.gold+=m.gold;if(p.race==1){l.tip=(l.tip||0)+m.gold*.1;const t=Math.floor(l.tip);p.gold+=t;l.tip-=t}}return false});
+    l.cr=l.cr.filter(m=>{if(m.hp>0)return true;creepDied(l,m);boom(l,'mist_blood',m.x+.5,m.y+.8,3,.9);boom(l,'die'+m.a,m.x+.5,m.y+.5,m.a==3?5:2.4,.55);if(mine(l.id))boom(l,'coin',m.x+.5,m.y,2,.6);if(mine(l.id)){p.kills++;p.gold+=m.gold;if(p.race==1){l.tip=(l.tip||0)+m.gold*.1;const t=Math.floor(l.tip);p.gold+=t;l.tip-=t}}return false});
     l.fx=l.fx.filter(f=>{if((f.life-=DT)>0)return true;if(!f.text)impact(l,f,p.race);return false});
     if(mine(l.id)&&lastWave==WAVES&&!l.q.length&&!l.cr.length)p.done=true;
   }
@@ -650,7 +650,7 @@ function solid(img){
 // width of each tower as a share of its tile: walls nearly fill it, towers grow a little with each tier
 const fitWidth=t=>t.k==WALL?.96:(t.k==ULT?.9:.8)+t.lv*.04;
 const sheets={};
-function sheet(key){let i=sheets[key];if(!i){i=sheets[key]=new Image();i.src='assets/anim/'+key+'.webp?v=12'}return i.complete&&i.naturalWidth?i:null}
+function sheet(key){let i=sheets[key];if(!i){i=sheets[key]=new Image();i.src='assets/anim/'+key+'.webp?v=13'}return i.complete&&i.naturalWidth?i:null}
 // which of the 8 rows looks from the tower at (x,y) towards (tx,ty), judged on screen
 function facing(x,y,tx,ty){const a=P(x,y),b=P(tx,ty);return (Math.round((Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI-90)/45)+8)%8}
 // which animation column to show: just after a shot, winding up for the next one, or resting
@@ -781,11 +781,11 @@ $('gridbox').onchange=e=>{showGrid=e.target.checked;try{localStorage.setItem('gr
 for(const b of document.querySelectorAll('.gear'))b.onclick=()=>$('settings').classList.toggle('hide');
 $('done').onclick=()=>$('settings').classList.add('hide');
 </script>
-<script src="js/ui.js?v=12"></script>
-<script src="js/soundMap.js?v=12"></script>
-<script src="js/AudioManager.js?v=12"></script>
-<script src="js/descriptions.js?v=12"></script>
-<script src="js/tooltip.js?v=12"></script>
-<script src="js/hooks.js?v=12"></script>
+<script src="js/ui.js?v=13"></script>
+<script src="js/soundMap.js?v=13"></script>
+<script src="js/AudioManager.js?v=13"></script>
+<script src="js/descriptions.js?v=13"></script>
+<script src="js/tooltip.js?v=13"></script>
+<script src="js/hooks.js?v=13"></script>
 </body>
 </html>
