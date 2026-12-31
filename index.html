@@ -658,7 +658,7 @@ function frameOf(t,q,m){
   if(m.frames<2)return 0;
   const speed=Math.max(1,R.speed),now=Date.now(),age=(now-(t.shotAt||0))*speed/1000,engaged=age<q.cd+.3;
   if((now-(t.burstAt||0))*speed<700)return 3;
-  if(m.dirs>1)return age<.1?2:age<.22?3:engaged&&t.cd<.2?1:0;
+  if(m.dirs>1)return age<.12?2:age<Math.min(.45,q.cd*.45)?3:engaged&&t.cd<.2?1:0;
   if(q.cd<.55)return engaged?1+(Math.floor(now/220)%2):0;   // fast towers glow steadily instead of flickering
   return age<.16?3:age<.3?2:engaged&&t.cd<q.cd*.45?(t.cd<q.cd*.2?2:1):0;
 }
@@ -674,7 +674,7 @@ function badge(t,sx,head,k){
   const img=t.lv&&starBadges[t.lv-1];
   if(!img||!img.complete||!img.naturalWidth)return;
   const h=Math.max(13,k*.75),w=h*img.naturalWidth/img.naturalHeight;
-  g.drawImage(img,sx-w/2,head-h*.7,w,h);
+  g.drawImage(img,sx-w/2,head-h*.92,w,h);
 }
 function tower(x,y,t,ri){
   {const [sx,,k]=P(x,y),head=animated(x,y,t,ri,sx,P(x,y+1)[1],P(x,y-1)[1],k);if(head!=null){badge(t,sx,head,k);return}}

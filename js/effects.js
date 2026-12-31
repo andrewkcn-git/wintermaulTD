@@ -14,8 +14,8 @@ function onGround(n,x,y,w,h,i=0){const img=fxImg(n);if(!img)return;const q=flat(
 const SHOTS={
   beam:{beam:'prism'},chain:{zap:true,hit:'lightning'},lance:{fly:'lance',size:6},shatter:{fly:'shard',size:4.5,hit:'shatter'},heart:{fly:'pulse',size:5,hit:'arc'},
   archer:{fly:'arrows3',size:3.5},spread:{fly:'pitchfork',size:4},net:{fly:'net',size:4.5},ballista:{fly:'ballista',size:5},
-  icicle:{fly:'icicle',size:4},nova:{fly:'frostbolt',size:4.5,hit:'novaburst'},wyrm:{fly:'wyrmorb',size:5},lich:{fly:'bonespear',size:6,hit:'blizzard'},
-  pierce:{fly:'ironbolt',size:4.5},catapult:{fly:'boulder',size:5,arc:5,hit:'blast'},harpoon:{fly:'harpoon',size:5},cauldron:{fly:'poison',size:2.5,arc:4,hit:'poison'},mortar:{fly:'shell',size:6,arc:9,hit:'fire'}
+  icicle:{fly:'icicle',size:4.8,hit:'novaburst'},nova:{fly:'frostbolt',size:4.5,hit:'novaburst'},wyrm:{fly:'wyrmorb',size:5},lich:{fly:'bonespear',size:6,hit:'blizzard'},
+  pierce:{fly:'ironbolt',size:4.5},catapult:{fly:'rock',size:1.5,arc:5,hit:'blast'},harpoon:{fly:'harpoon',size:5},cauldron:{fly:'poison',size:2.5,arc:4,hit:'poison'},mortar:{fly:'shell',size:6,arc:9,hit:'fire'}
 };
 const projImages={};
 function proj(n){let i=projImages[n];if(!i){i=projImages[n]=new Image();i.src='assets/fx/proj/'+n+'.png'}return i.complete&&i.naturalWidth?i:null}
