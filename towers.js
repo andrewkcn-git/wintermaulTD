@@ -8,6 +8,21 @@ const ARMOUR=[0,.15,.35,.25];      // Light, Medium, Heavy, Boss: share of damag
 const WALL=0,ULT=5,maxLv=k=>k==WALL?0:2;
 const SLOTS=['Wall','Rapid','Area','Anti-air','Support','Ultimate'];
 
+// ----- waves -----
+const WAVES=50;
+// after wave `from`, every wave adds: tougher enemies (hp, and ramp makes that accelerate),
+// faster enemies, one more enemy every `extra` waves, and bonus gold to keep upgrading
+const LATE={from:30,hp:1.07,ramp:.02,speed:.012,extra:3,gold:12};
+function wave(n){
+  const a=n%5?(n-1)%3:3,boss=a==3,m=Math.max(0,n-LATE.from),base=Math.min(n,LATE.from);
+  const hp=22*Math.pow(1.18,base-1)*(boss?9:1)*(n<=6?.75:1)*Math.pow(LATE.hp,m)*(1+LATE.ramp*m);
+  const flies=isFlyer({n,a});
+  return {n,a,count:boss?2+Math.floor(m/10):14+Math.floor(m/LATE.extra),hp:Math.round(hp*(!flies?HP_MOD.ground:boss?HP_MOD.flyingBoss:1)),spd:[4,3.2,2.6,2.2][a]*(1+LATE.speed*m),gold:(1+(n>>2))*(boss?6:1)};
+}
+// health changes: every ground enemy and ground boss is tougher, flying bosses are weaker
+const HP_MOD={ground:1.2,flyingBoss:.8};
+const waveBonus=n=>10+n+Math.max(0,n-LATE.from)*LATE.gold;
+
 // kind = how the tower behaves (see combat.js). air:true = can hit flying enemies.
 // dmg = damage per hit, rg = range, cd = seconds between attacks, splash = blast radius
 const RACES=[
@@ -30,7 +45,7 @@ const RACES=[
  ]},
 {n:'Peasant',c:'#e8b84a',pen:0,role:'Economy and support',
  strong:'Cheap, dense defences and buffs',weak:'Single towers are modest without banners',
- passive:'Harvest: 15% more gold from kills.',
+ passive:'Harvest: 10% more gold from kills.',
  play:[
   'Build many cheap Palisades and Archer Posts early. The extra kill gold pays for the next ones.',
   'Cluster your attackers, then plant one War Banner in the middle of the cluster. Banners do not stack.',
@@ -39,11 +54,11 @@ const RACES=[
   'Bosses: put the Royal Ballista beside a banner and set it to Strongest.'],
  t:[
   {n:'Wooden Palisade',kind:'wall',cost:5,d:'The cheapest wall in the game. Blocks ground enemies.'},
-  {n:'Archer Post',kind:'archer',cost:12,dmg:14,rg:3,cd:.7,air:true,d:'Cheap, fast arrows. Every 5th shot is a volley that hits up to 4 enemies close together.'},
-  {n:'Pitchfork Launcher',kind:'spread',cost:35,dmg:30,rg:3.2,cd:.9,hits:3,d:'Throws pitchforks into a group, hitting up to 3 enemies. Every 4th throw is a wide volley that hits up to 7. Ground only.',up:'Hits 4 enemies instead of 3.'},
-  {n:'Hunter\'s Net Crossbow',kind:'net',cost:60,dmg:55,rg:4,cd:1,air:true,anti:true,d:'Picks flyers first. The net stops a flyer for 1.5 s and drags it down for 2.5 s so ground towers can hit it. Bosses cannot be netted. Half damage to ground enemies.'},
+  {n:'Archer Post',kind:'archer',cost:12,dmg:13,rg:3,cd:.7,air:true,d:'Cheap, fast arrows that spread: up to 2 nearby enemies take half damage. Every 5th shot is a volley that hits up to 4 enemies close together.'},
+  {n:'Pitchfork Launcher',kind:'spread',cost:35,dmg:27,rg:3.2,cd:.9,hits:3,d:'Throws pitchforks into a group, hitting up to 3 enemies. Every 4th throw is a wide volley that hits up to 7. Ground only.',up:'Hits 4 enemies instead of 3.'},
+  {n:'Hunter\'s Net Crossbow',kind:'net',cost:60,dmg:50,rg:4,cd:1,air:true,anti:true,d:'Picks flyers first. The net stops a flyer for 1.5 s and drags it down for 2.5 s so ground towers can hit it. Bosses cannot be netted. Half damage to ground enemies.'},
   {n:'War Banner',kind:'banner',cost:50,rg:3,speed:.2,boost:.1,d:'Does not attack. Nearby towers attack 20% faster and hit 10% harder. Every 15 s it rallies for 4 s, doubling the bonus. Only the strongest banner counts.',up:'30% faster and 15% harder.'},
-  {n:'Royal Ballista',kind:'ballista',cost:450,dmg:600,rg:4,cd:.8,air:true,every:20,d:'Giant bolts that pierce a line, +50% against heavy enemies and bosses. Every 20 s: King\'s Judgement, a 5x bolt that ignores armour.'}
+  {n:'Royal Ballista',kind:'ballista',cost:450,dmg:460,rg:4,cd:.8,air:true,every:20,d:'Giant bolts that pierce a line, +50% against heavy enemies and bosses. Every 20 s: King\'s Judgement, a 5x bolt that ignores armour.'}
  ]},
 {n:'Frost',c:'#7fe3ff',pen:.25,role:'Crowd control',
  strong:'Slowing and freezing waves',weak:'Lower damage; bosses resist freezing',
@@ -56,11 +71,11 @@ const RACES=[
   'Bosses cannot be frozen, only slowed. Bring extra damage: upgrade Novas and save for the Lich Throne.'],
  t:[
   {n:'Ice Block',kind:'wall',cost:8,d:'A solid wall of reinforced ice. Blocks ground enemies.'},
-  {n:'Icicle Thrower',kind:'icicle',cost:20,dmg:12,rg:3,cd:.6,slow:.25,air:true,d:'Fast icicles that slow by 25% and add chill. At 5 chill the enemy freezes for 1.2 s.'},
-  {n:'Frost Nova',kind:'nova',cost:50,dmg:30,rg:2.8,cd:1.2,splash:1.5,slow:.4,d:'A burst of frost that damages and slows a group by 40%. Every 4th burst freezes everything in it for 1.5 s. Ground only.'},
-  {n:'Frost Wyrm Spire',kind:'wyrm',cost:90,dmg:45,rg:4,cd:.7,slow:.35,air:true,anti:true,d:'An ice wyrm that hunts flyers first and slows them by 35%. Half damage to ground enemies.'},
-  {n:'Freezing Obelisk',kind:'obelisk',cost:70,dmg:8,rg:2.5,cd:.5,slow:.4,d:'An icy aura that slows every ground enemy in range by 40%. Enemies that stay 3 s freeze for 1 s. Extra obelisks do not slow further.',up:'Slow rises from 40% to 50%.'},
-  {n:'Lich Throne',kind:'lich',cost:425,dmg:380,rg:3.5,cd:1,splash:1.5,slow:.5,air:true,every:20,d:'Exploding frost bolts, +50% against slowed or frozen enemies. Every 20 s: Absolute Zero freezes every ground enemy in your lane for 2 s, then shatters them.'}
+  {n:'Icicle Thrower',kind:'icicle',cost:20,dmg:17,rg:3,cd:.6,slow:.25,air:true,d:'Fast icicles that slow by 25% and add chill. At 5 chill the enemy freezes for 1.2 s.'},
+  {n:'Frost Nova',kind:'nova',cost:50,dmg:42,rg:2.8,cd:1.2,splash:1.5,slow:.4,d:'A burst of frost that damages and slows a group by 40%. Every 4th burst freezes everything in it for 1.5 s. Ground only.'},
+  {n:'Frost Wyrm Spire',kind:'wyrm',cost:90,dmg:63,rg:4,cd:.7,slow:.35,air:true,anti:true,d:'An ice wyrm that hunts flyers first and slows them by 35%. Half damage to ground enemies.'},
+  {n:'Freezing Obelisk',kind:'obelisk',cost:70,dmg:11,rg:2.5,cd:.5,slow:.4,d:'An icy aura that slows every ground enemy in range by 40%. Enemies that stay 3 s freeze for 1 s. Extra obelisks do not slow further.',up:'Slow rises from 40% to 50%.'},
+  {n:'Lich Throne',kind:'lich',cost:425,dmg:532,rg:3.5,cd:1,splash:1.5,slow:.5,air:true,every:20,d:'Exploding frost bolts, +50% against slowed or frozen enemies. Every 20 s: Absolute Zero freezes every ground enemy in your lane for 2 s, then shatters them.'}
  ]},
 {n:'Siege',c:'#8fd14f',pen:0,role:'Physical destruction',
  strong:'Explosions, poison and armoured groups',weak:'Slow attacks and costly upgrades',
@@ -69,15 +84,15 @@ const RACES=[
   'Open with Spiked Barricades and Bolt Throwers. Line Bolt Throwers up with long straight corridors so bolts pierce several enemies.',
   'Add a Plague Cauldron where the path doubles back, so poison spreads through the crowd.',
   'Combo: Cauldron poisons, War Catapult hits the clump, Bolt Thrower cleans up.',
-  'Flying waves: Harpoon Launchers ground flyers, letting mortars and catapults reach them.',
+  'Flying waves: Harpoon Launchers ground flyers, letting the Doom Mortar reach them. War Catapults can already hit flyers.',
   'Bosses: poison them, then let the Doom Mortar fire on Strongest.'],
  t:[
   {n:'Spiked Barricade',kind:'wall',cost:7,d:'A spiked wooden wall. Blocks ground enemies.'},
-  {n:'Bolt Thrower',kind:'pierce',cost:30,dmg:36,rg:3.5,cd:1,air:true,d:'Heavy bolts that pierce a line. +30% against heavy enemies and bosses. Every 4th bolt ignores armour.'},
-  {n:'War Catapult',kind:'catapult',cost:80,dmg:100,rg:5.5,cd:2,splash:1.8,d:'Huge rocks with a wide blast. A direct hit stuns light and medium enemies for 0.8 s. Ground only.'},
-  {n:'Harpoon Launcher',kind:'harpoon',cost:45,dmg:80,rg:4.5,cd:1.4,air:true,anti:true,d:'Picks flyers first. Slows them and pulls them down for 2 s so ground towers can hit them. Bosses cannot be grounded. Half damage to ground enemies.'},
-  {n:'Plague Cauldron',kind:'cauldron',cost:60,rg:3,cd:1.5,splash:1.5,poison:12,d:'Toxic cloud that poisons for 4 s, stacking 3 times. +25% against heavy enemies and bosses. A poisoned enemy that dies spreads it. Ignores armour. Ground only.'},
-  {n:'Doom Mortar',kind:'mortar',cost:550,dmg:900,rg:5,cd:2.2,splash:2,every:25,d:'Enormous shells with a huge blast. Every 25 s: Apocalypse Barrage, 3 extra shells on the toughest enemies that stun them for 1 s. Ground only.'}
+  {n:'Bolt Thrower',kind:'pierce',cost:30,dmg:47,rg:3.5,cd:1,air:true,d:'Heavy bolts that pierce a line. +30% against heavy enemies and bosses. Every 4th bolt ignores armour.'},
+  {n:'War Catapult',kind:'catapult',cost:80,dmg:130,rg:5.5,cd:2,splash:1.8,air:true,d:'Huge rocks with a wide blast that reach flying enemies too. A direct hit stuns light and medium enemies for 0.8 s.'},
+  {n:'Harpoon Launcher',kind:'harpoon',cost:45,dmg:104,rg:4.5,cd:1.4,air:true,anti:true,d:'Picks flyers first. Slows them and pulls them down for 2 s so ground towers can hit them. Bosses cannot be grounded. Half damage to ground enemies.'},
+  {n:'Plague Cauldron',kind:'cauldron',cost:60,rg:3,cd:1.5,splash:1.5,poison:16,d:'Toxic cloud that poisons for 4 s, stacking 3 times. +25% against heavy enemies and bosses. A poisoned enemy that dies spreads it. Ignores armour. Ground only.'},
+  {n:'Doom Mortar',kind:'mortar',cost:550,dmg:1170,rg:5,cd:2.2,splash:2,every:25,d:'Enormous shells with a huge blast. Every 25 s: Apocalypse Barrage, 3 extra shells on the toughest enemies that stun them for 1 s. Ground only.'}
  ]}
 ];
 RACES.forEach(r=>r.t[ULT].ult=true);
