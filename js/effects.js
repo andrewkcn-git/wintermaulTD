@@ -33,7 +33,7 @@ function impact(l,f,ri,arrived){
   if(f.kind=='chain'&&!arrived)return;
   const s=SHOTS[f.kind]||{},x=f.tx+.5,y=f.ty+.5,w=f.sp?f.sp*2*RANGE_SCALE*1.6:4;
   // mortar: the 16-frame explosion (50 ms each), then the crater fades
-  if(f.kind=='mortar'){boom(l,'mortar',x,y,w*SHOT_SCALE*1.35,1.8);return}
+  if(f.kind=='mortar'){boom(l,'mortar',x,y,w*SHOT_SCALE*1.35,2.8);return}
   const mist={poison:'poison',novaburst:'blue',blizzard:'blue'}[s.hit];
   if(mist)boom(l,'mist_'+mist,x,y,w*SHOT_SCALE,.8);
   else if(s.hit=='lightning')boom(l,'lightning',x,y,4*SHOT_SCALE,.7);
@@ -73,8 +73,8 @@ function drawEffects(){
     const [x,y,k]=lift(v.l.i*G+v.x,v.y,v.n=='mortar'?0:.6);
     const faint=['lightning','imp_shatter','imp_arc','hit0'].includes(v.n)?.4:1;
     g.globalAlpha=faint<1?faint*(1-p):p>.7?(1-p)/.3:1;
-    if(v.n=='mortar'){const img=fxImg('mortar_blast');if(img){const t=p*v.dur,i=Math.min(15,Math.floor(t/.05)),w=k*v.w;
-        g.globalAlpha=t<.8?1:Math.max(0,(v.dur-t)/(v.dur-.8));g.drawImage(img,i*256,0,256,256,x-w/2,y-w*.727,w,w)}}
+    if(v.n=='mortar'){const img=fxImg('mortar_blast');if(img){const t=p*v.dur,i=Math.min(15,Math.floor(t/.1)),w=k*v.w;
+        g.globalAlpha=t<1.6?1:Math.max(0,(v.dur-t)/(v.dur-1.6));g.drawImage(img,i*256,0,256,256,x-w/2,y-w*.727,w,w)}}
     else if(v.n.startsWith('mist_')){const img=fxImg(v.n);if(img){const w=k*v.w;g.globalAlpha=.3*(1-p);g.drawImage(img,x-w/2,y-w/3,w,w*2/3)}}
     else if(v.n.startsWith('imp_')){ // one picture that bursts outwards and fades
       const img=proj(v.n.slice(4));if(img){const w=k*v.w*(.55+.45*Math.min(1,p*2)),h=w*img.height/img.width;g.globalAlpha=faint<1?faint*(1-p):1-p*p;g.drawImage(img,x-w/2,y-h/2,w,h)}

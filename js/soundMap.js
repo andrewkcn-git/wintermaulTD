@@ -163,3 +163,7 @@ WM.SOUNDS={
   "loop": true
  }
 };
+
+WM.SOUNDS['mortar.launch']={files:['assets/audio/mortar/launch.mp3']};
+WM.SOUNDS['mortar.incoming']={files:['assets/audio/mortar/incoming.mp3']};
+WM.SOUNDS['mortar.explosion']={files:['assets/audio/mortar/explosion.mp3']};
