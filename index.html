@@ -10,14 +10,14 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="css/hud.css">
-<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/hud.css?v=12">
+<link rel="stylesheet" href="css/theme.css?v=12">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Nunito:wght@500;800&display=swap">
-<script src="js/towers.js"></script>
-<script src="js/sprites.js"></script>
-<script src="js/creeps.js"></script>
-<script src="js/combat.js"></script>
-<script src="js/effects.js"></script>
+<script src="js/towers.js?v=12"></script>
+<script src="js/sprites.js?v=12"></script>
+<script src="js/creeps.js?v=12"></script>
+<script src="js/combat.js?v=12"></script>
+<script src="js/effects.js?v=12"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
@@ -650,21 +650,22 @@ function solid(img){
 // width of each tower as a share of its tile: walls nearly fill it, towers grow a little with each tier
 const fitWidth=t=>t.k==WALL?.96:(t.k==ULT?.9:.8)+t.lv*.04;
 const sheets={};
-function sheet(key){let i=sheets[key];if(!i){i=sheets[key]=new Image();i.src='assets/anim/'+key+'.webp'}return i.complete&&i.naturalWidth?i:null}
+function sheet(key){let i=sheets[key];if(!i){i=sheets[key]=new Image();i.src='assets/anim/'+key+'.webp?v=12'}return i.complete&&i.naturalWidth?i:null}
 // which of the 8 rows looks from the tower at (x,y) towards (tx,ty), judged on screen
 function facing(x,y,tx,ty){const a=P(x,y),b=P(tx,ty);return (Math.round((Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI-90)/45)+8)%8}
 // which animation column to show: just after a shot, winding up for the next one, or resting
 function frameOf(t,q,m){
   if(m.frames<2)return 0;
   const speed=Math.max(1,R.speed),now=Date.now(),age=(now-(t.shotAt||0))*speed/1000,engaged=age<q.cd+.3;
-  if((now-(t.burstAt||0))*speed<700)return 3;
-  if(m.dirs>1)return age<.12?2:age<Math.min(.45,q.cd*.45)?3:engaged&&t.cd<.2?1:0;
-  if(q.cd<.55)return engaged?1+(Math.floor(now/220)%2):0;   // fast towers glow steadily instead of flickering
-  return age<.16?3:age<.3?2:engaged&&t.cd<q.cd*.45?(t.cd<q.cd*.2?2:1):0;
+  if((now-(t.burstAt||0))*speed<1100)return 3;
+  if(m.dirs>1)return age<Math.min(.3,q.cd*.35)?2:age<Math.min(.9,q.cd*.7)?3:engaged&&t.cd<Math.min(.45,q.cd*.3)?1:0;
+  if(q.cd<.55)return engaged?1+(Math.floor(now/340)%2):0;   // fast towers glow steadily instead of flickering
+  return age<.32?3:age<.6?2:engaged&&t.cd<q.cd*.5?(t.cd<q.cd*.22?2:1):0;
 }
 // draws the animated picture if this tower has one; returns the height of its top, or null
 function animated(x,y,t,ri,sx,front,back,k){
   const key=towerFile(ri,t.k),m=SPRITES[key],img=m&&sheet(key);if(!img)return null;
+  if(img.naturalWidth!=m.fw*m.frames||img.naturalHeight!=m.fh*m.dirs)return null;
   const bw=2*k*fitWidth(t)*(m.boost||1),s=bw/m.bw,foot=front-(front-back)*.07;
   const row=m.dirs>1&&t.ax!=null?facing(x,y,x-(t.c%W+1)+t.ax+.5,t.ay+.5):0;
   g.drawImage(img,frameOf(t,RACES[ri].t[t.k],m)*m.fw,row*m.fh,m.fw,m.fh,sx-m.fw*s/2,foot-m.ay*s,m.fw*s,m.fh*s);
@@ -780,11 +781,11 @@ $('gridbox').onchange=e=>{showGrid=e.target.checked;try{localStorage.setItem('gr
 for(const b of document.querySelectorAll('.gear'))b.onclick=()=>$('settings').classList.toggle('hide');
 $('done').onclick=()=>$('settings').classList.add('hide');
 </script>
-<script src="js/ui.js"></script>
-<script src="js/soundMap.js"></script>
-<script src="js/AudioManager.js"></script>
-<script src="js/descriptions.js"></script>
-<script src="js/tooltip.js"></script>
-<script src="js/hooks.js"></script>
+<script src="js/ui.js?v=12"></script>
+<script src="js/soundMap.js?v=12"></script>
+<script src="js/AudioManager.js?v=12"></script>
+<script src="js/descriptions.js?v=12"></script>
+<script src="js/tooltip.js?v=12"></script>
+<script src="js/hooks.js?v=12"></script>
 </body>
 </html>

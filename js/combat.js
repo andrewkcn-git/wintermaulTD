@@ -65,7 +65,7 @@ function inLine(list,x,y,aim,len){
   return list.filter(m=>{const px=m.x-x,py=m.y-y,along=px*ux+py*uy;return m===aim||(m.hp>0&&along>0&&along<=len&&Math.abs(px*uy-py*ux)<=1)});
 }
 let firing='',gun=null;   // the tower shooting now, so the picture matches it
-function shot(l,x,y,m,sp=0,col){const life=firing=='catapult'||firing=='mortar'?.5:firing=='cauldron'?.4:.25;const g0=gun&&x==gun.x&&y==gun.y?gun:null;   // is this shot leaving the tower itself?
+function shot(l,x,y,m,sp=0,col){const life=firing=='catapult'||firing=='mortar'?.75:firing=='cauldron'?.6:.4;const g0=gun&&x==gun.x&&y==gun.y?gun:null;   // is this shot leaving the tower itself?
   l.fx.push({x,y,tx:m.x,ty:m.y,sp,col,kind:firing,life,dur:life,gun:g0})}
 function shout(l,x,y,text){l.fx.push({x,y,tx:x,ty:y,text,life:1.2})}
 

@@ -33,6 +33,17 @@ function creepImage(file){
   if(!i){i=creepImages[file]=new Image();i.src=CREEP_DIR+file+'.png'}
   return i.complete&&i.naturalWidth?i:null;
 }
+// a blue copy of one animation frame, for frozen and slowed enemies
+const tintBox=document.createElement('canvas'),tintPen=tintBox.getContext('2d');
+function tinted(img,sx,fw,strength){
+  const w=Math.ceil(fw),h=img.height;
+  if(tintBox.width!=w||tintBox.height!=h){tintBox.width=w;tintBox.height=h}
+  tintPen.globalCompositeOperation='source-over';tintPen.clearRect(0,0,w,h);
+  tintPen.drawImage(img,sx,0,fw,h,0,0,w,h);
+  tintPen.globalCompositeOperation='source-atop';   // paint only where the creep is
+  tintPen.fillStyle=`rgba(40,150,255,${strength})`;tintPen.fillRect(0,0,w,h);
+  return tintBox;
+}
 function creep(x,y,m){
   const pose=creepPose.get(m)||{x,y,dir:'down',flip:false};
   const dx=x-pose.x,dy=y-pose.y;
@@ -44,7 +55,10 @@ function creep(x,y,m){
   creepPose.set(m,pose);
   const key=m.n+':'+m.a,name=kinds[key]||(kinds[key]=creepKind(m.n,m.a));
   let [file,count,size,views]=CREEPS[name],flip=pose.flip;
-  const tick=Math.floor(Date.now()/(views?260:90)+m.max);
+  // frozen enemies hold still, slowed ones step more slowly
+  if(!(m.fz>0))pose.t=(pose.t??m.max)+(Date.now()-(pose.at??Date.now()))/(views?260:90)*(m.st>0?1-m.sl:1);
+  pose.at=Date.now();
+  const tick=Math.floor(pose.t??m.max);
   let frame=views?views[pose.dir][tick%views[pose.dir].length]:tick%count,turn=0;
   if(name=='phoenix'){
     if(pose.dir=='side')file='phoenix/phoenix_fly_side';
@@ -59,7 +73,10 @@ function creep(x,y,m){
   if(img){
     const fw=img.width/count,w=h*fw/img.height;
     g.save();g.translate(sx,sy+k*.4-h/2-up);g.rotate(turn);if(flip)g.scale(-1,1);
-    g.drawImage(img,frame*fw,0,fw,img.height,-w/2,-h/2,w,h);g.restore();
+    const cold=m.fz>0?.62:m.st>0?.42:0;
+    if(cold)g.drawImage(tinted(img,frame*fw,fw,cold),-w/2,-h/2,w,h);
+    else g.drawImage(img,frame*fw,0,fw,img.height,-w/2,-h/2,w,h);
+    g.restore();
   }
   const bw=k*Math.max(1.8,size*.8);
   g.fillStyle='#000b';g.fillRect(sx-bw/2,top-6,bw,5);

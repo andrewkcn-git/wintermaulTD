@@ -31,9 +31,9 @@ function muzzle(f,lx,bx,by){
 }
 function impact(l,f,ri){
   const s=SHOTS[f.kind]||{},x=f.tx+.5,y=f.ty+.5,w=f.sp?f.sp*2*RANGE_SCALE*1.6:4;
-  if(s.hit=='lightning')boom(l,'lightning',x,y,4*SHOT_SCALE,.45);
-  else if(s.hit)boom(l,'imp_'+s.hit,x,y,w*SHOT_SCALE,.45);
-  else boom(l,'hit'+ri,x,y,1.8*SHOT_SCALE,.3);
+  if(s.hit=='lightning')boom(l,'lightning',x,y,4*SHOT_SCALE,.7);
+  else if(s.hit)boom(l,'imp_'+s.hit,x,y,w*SHOT_SCALE,.75);
+  else boom(l,'hit'+ri,x,y,1.8*SHOT_SCALE,.5);
 }
 function drawShot(l,f,lx){
   const s=SHOTS[f.kind]||{},b=lift(lx+f.tx,f.ty+.5,.6),a=muzzle(f,lx,b[0],b[1]),p=Math.min(1,Math.max(0,1-f.life/f.dur));
