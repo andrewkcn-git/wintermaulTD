@@ -10,14 +10,14 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="css/hud.css?v=16">
-<link rel="stylesheet" href="css/theme.css?v=16">
+<link rel="stylesheet" href="css/hud.css?v=17">
+<link rel="stylesheet" href="css/theme.css?v=17">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Nunito:wght@500;800&display=swap">
-<script src="js/towers.js?v=16"></script>
-<script src="js/sprites.js?v=16"></script>
-<script src="js/creeps.js?v=16"></script>
-<script src="js/combat.js?v=16"></script>
-<script src="js/effects.js?v=16"></script>
+<script src="js/towers.js?v=17"></script>
+<script src="js/sprites.js?v=17"></script>
+<script src="js/creeps.js?v=17"></script>
+<script src="js/combat.js?v=17"></script>
+<script src="js/effects.js?v=17"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
@@ -273,7 +273,7 @@ function onRoom(){
     lanes=R.order.map((id,i)=>({id,i,tw:{},bl:{},cr:[],q:[],fx:[]}));
     for(const e of ['lobby'])$(e).classList.add('hide');
     for(const e of ['top','board','mini'])$(e).classList.remove('hide');
-    resize();focus(R.order.indexOf(me));
+    resize();focus(R.order.indexOf(me));playIntro(R.order.indexOf(me));
   }
   Object.keys(R.events||{}).sort().forEach(k=>{if(!seen[k]){seen[k]=1;apply(R.events[k])}});
   const n=R.wave||0;
@@ -364,7 +364,7 @@ function act(l,a,c,k){
   if(a=='s'){if(!tw)return;const t=RACES[p.race].t[tw.k];let v=0;for(let i=0;i<=tw.lv;i++)v+=cost(t,i);p.gold+=Math.floor(v*.7)}
   else if(a=='t'){if(!tw||(tw.mode||0)==k)return}
   else{
-    if(a=='b'?!canBuild(l,c):!tw||tw.lv>=maxLv(tw.k))return;
+    if(a=='b'?!canBuild(l,c):!tw||!canUp(tw))return;
     const price=a=='b'?cost(RACES[p.race].t[k],0):cost(RACES[p.race].t[tw.k],tw.lv+1);
     if(p.gold<price)return;p.gold-=price;
   }
@@ -410,7 +410,7 @@ function botTurn(){
   const l=lanes.find(l=>l.id=='bot');if(!l||!isHost()||out('bot'))return;
   const plan=[];for(let y=20,n=0;y<=86;y+=4,n++)for(let i=0;i<11;i++)plan.push(y*W+(n%2?22-i*2:i*2));
   const built=Object.keys(l.tw).length,free=plan.find(c=>!l.tw[c]&&canBuild(l,c));
-  const up=Object.keys(l.tw).filter(c=>l.tw[c].lv<maxLv(l.tw[c].k)).sort((a,b)=>l.tw[a].lv-l.tw[b].lv)[0];
+  const up=Object.keys(l.tw).filter(c=>canUp(l.tw[c])).sort((a,b)=>l.tw[a].lv-l.tw[b].lv)[0];
   if(free!=null&&(built<20||up==null||built%2))act(l,'b',free,built%5==4?3:built%3==2?2:1);
   else if(up!=null)act(l,'u',+up);
 }
@@ -429,7 +429,7 @@ function eliteTurn(){
   const p=R.players.bot2,types=RACES[p.race].t,have=k=>Object.values(l.tw).filter(t=>t.k==k).length;
   const towers=Object.values(l.tw).filter(t=>t.k!=WALL).length;
   const price=c=>cost(types[l.tw[c].k],l.tw[c].lv+1);
-  const up=Object.keys(l.tw).filter(c=>l.tw[c].k!=WALL&&l.tw[c].lv<maxLv(l.tw[c].k)).sort((a,b)=>price(a)-price(b))[0];
+  const up=Object.keys(l.tw).filter(c=>l.tw[c].k!=WALL&&canUp(l.tw[c])).sort((a,b)=>price(a)-price(b))[0];
   // the maze grows one row at a time: tower squares in the middle, wall squares at the edges
   let mid=null,edge=null;
   for(const row of ELITE_PLAN){
@@ -489,8 +489,20 @@ function clamp(){
 }
 function focusOn(i,y){camX=i*IW+CX;camY=toImage(W/2,y)[1]}
 function focus(i){zoom=startZoom();focusOn(i,H*.8);sel=null;panel()}
+let intro=null;
+const playIntro=i=>intro={i,t:performance.now()};
+function introStep(){
+  if(!intro)return;
+  const p=Math.max(0,Math.min(1,(performance.now()-intro.t-400)/1600)),e=p*p*(3-2*p);
+  const far=minZoom(),near=startZoom(),mix=(a,b)=>a+(b-a)*e;
+  zoom=far*Math.pow(near/far,e);
+  camX=intro.i*IW+CX;camY=mix(IH/2,toImage(W/2,H*.8)[1]);
+  if(p==1)intro=null;
+}
+// a tap or scroll skips it
+for(const n of ['pointerdown','wheel'])addEventListener(n,()=>{if(intro){intro.t=-1e9;introStep()}},true);
 function zoomBy(f,sx,sy){
-  const z=Math.max(startZoom(),Math.min(startZoom()*4,zoom*f));
+  const z=Math.max(startZoom(),Math.min(startZoom()*1.2,zoom*f));
   camX+=(sx-innerWidth/2)*(1/zoom-1/z);camY+=(sy-innerHeight/2)*(1/zoom-1/z);zoom=z;clamp();
 }
 const fingers=new Map();
@@ -528,15 +540,15 @@ function button(text,fn,disabled,cls){const b=document.createElement('button');b
 function panel(){
   if(sel&&!sel.l.tw[sel.c])sel=null;
   const t=sel&&sel.l.tw[sel.c],own=sel&&sel.l.id==me&&!out(me),p=sel&&R.players[sel.l.id];
-  const key=sel?[sel.l.id,sel.c,t.k,t.lv,t.mode,own,t.lv<maxLv(t.k)&&p.gold<cost(RACES[p.race].t[t.k],t.lv+1)].join():'';
+  const key=sel?[sel.l.id,sel.c,t.k,t.lv,t.mode,own,t.lv<maxLv(t.k)&&p.gold<cost(RACES[p.race].t[t.k],t.lv+1),canUp(t)].join():'';
   if(key==panelKey)return;panelKey=key;$('panel').innerHTML='';
   if(!sel)return;
   const q=RACES[p.race].t[t.k];
   if(own){
     if(t.lv<maxLv(t.k)){
-      button('Upgrade',()=>{act(sel.l,'u',sel.c);panel()},p.gold<cost(q,t.lv+1),'act upgrade');
+      button('Upgrade',()=>{act(sel.l,'u',sel.c);panel()},!canUp(t)||p.gold<cost(q,t.lv+1),'act upgrade');
       $('panel').lastChild.dataset.cost=cost(q,t.lv+1);
-      const c=document.createElement('span');c.textContent=cost(q,t.lv+1)+'g';$('panel').append(c);
+      const c=document.createElement('span');c.textContent=canUp(t)?cost(q,t.lv+1)+'g':'Wave '+upWave(t.lv+1);$('panel').append(c);
     }
     button('Sell',()=>{act(sel.l,'s',sel.c);sel=null;panel()},false,'act sell');
     {let v=0;for(let i=0;i<=t.lv;i++)v+=cost(q,i);$('panel').lastChild.dataset.text='Remove this tower and get '+Math.floor(v*.7)+' gold back (70%).';$('panel').lastChild.dataset.title='Sell'}
@@ -650,7 +662,7 @@ function solid(img){
 // width of each tower as a share of its tile: walls nearly fill it, towers grow a little with each tier
 const fitWidth=t=>t.k==WALL?.96:(t.k==ULT?.9:.8)+t.lv*.04;
 const sheets={};
-function sheet(key){let i=sheets[key];if(!i){i=sheets[key]=new Image();i.src='assets/anim/'+key+'.webp?v=16'}return i.complete&&i.naturalWidth?i:null}
+function sheet(key){let i=sheets[key];if(!i){i=sheets[key]=new Image();i.src='assets/anim/'+key+'.webp?v=17'}return i.complete&&i.naturalWidth?i:null}
 // which of the 8 rows looks from the tower at (x,y) towards (tx,ty), judged on screen
 function facing(x,y,tx,ty){const a=P(x,y),b=P(tx,ty);return (Math.round((Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI-90)/45)+8)%8}
 // which animation column to show: just after a shot, winding up for the next one, or resting
@@ -740,7 +752,7 @@ setInterval(()=>{
   
 hud();
 },50);
-(function frame(){if(lanes){clamp();draw()}requestAnimationFrame(frame)})();
+(function frame(){if(lanes){introStep();clamp();draw()}requestAnimationFrame(frame)})();
 
 // ----- full screen and install -----
 const root=document.documentElement,goFull=root.requestFullscreen||root.webkitRequestFullscreen;
@@ -772,7 +784,7 @@ if(!localStorage.getItem('wm.tipShown')){
     t.innerHTML='<b>Quick tip</b><p>Drag a tower icon from the bottom onto the map and lift to build. Hold any button for a description. Walls make enemies walk farther.</p><button id="tipok">Got it</button>';
     document.body.append(t);
     t.querySelector('#tipok').onclick=()=>{t.remove();localStorage.setItem('wm.tipShown','1')};
-  },1200);
+  },2600);
 }
 
 // ----- settings -----
@@ -781,12 +793,12 @@ $('gridbox').onchange=e=>{showGrid=e.target.checked;try{localStorage.setItem('gr
 for(const b of document.querySelectorAll('.gear'))b.onclick=()=>$('settings').classList.toggle('hide');
 $('done').onclick=()=>$('settings').classList.add('hide');
 </script>
-<script src="js/ui.js?v=16"></script>
-<script src="js/soundMap.js?v=16"></script>
-<script src="js/AudioManager.js?v=16"></script>
-<script src="js/descriptions.js?v=16"></script>
-<script src="js/tooltip.js?v=16"></script>
-<script src="js/hooks.js?v=16"></script>
-<script src="js/towerfx.js?v=16"></script>
+<script src="js/ui.js?v=17"></script>
+<script src="js/soundMap.js?v=17"></script>
+<script src="js/AudioManager.js?v=17"></script>
+<script src="js/descriptions.js?v=17"></script>
+<script src="js/tooltip.js?v=17"></script>
+<script src="js/hooks.js?v=17"></script>
+<script src="js/towerfx.js?v=17"></script>
 </body>
 </html>

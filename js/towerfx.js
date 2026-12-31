@@ -2,7 +2,7 @@
 (()=>{
 const M={"siege/5_plague_cauldron": {"src": "cauldron", "fw": 336, "fh": 252, "ay": 241, "bw": 168, "h": 1.27}, "frost/5_freezing_obelisk": {"src": "obelisk", "fw": 224, "fh": 410, "ay": 393, "bw": 209, "h": 1.55}};
 const imgs={};
-const load=n=>{let i=imgs[n];if(!i){i=imgs[n]=new Image();i.src='assets/towerfx/'+n+'.png?v=16'}return i.complete&&i.naturalWidth?i:null};
+const load=n=>{let i=imgs[n];if(!i){i=imgs[n]=new Image();i.src='assets/towerfx/'+n+'.png?v=17'}return i.complete&&i.naturalWidth?i:null};
 const clock=()=>Date.now()/1000*Math.max(1,R.speed);
 const age=t=>(Date.now()-(t.shotAt||0))/1000*Math.max(1,R.speed);
 const base=animated;

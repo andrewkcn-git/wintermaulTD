@@ -1,7 +1,7 @@
 window.WM=window.WM||{};
 // Help text for hold-to-read. Tower text comes from js/towers.js.
 WM.HELP={
- upgrade:['Upgrade','Raise this tower by one tier for more power and range.'],
+ upgrade:['Upgrade','Raise this tower by one tier for more power and range. Tier 1 unlocks at wave 10, tier 2 at wave 25.'],
  sell:['Sell','Remove this tower and get 70% of its gold back.'],
  first:['Target: First','Attack the enemy closest to your exit.'],
  strong:['Target: Strongest','Attack the enemy with the most health. Good for bosses.'],

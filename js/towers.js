@@ -6,6 +6,9 @@ const RANGE_SCALE=1.35,SPEED_SCALE=1.4;
 const TIER_POWER=[1,2.2,4];        // damage multiplier at tier 1, 2, 3
 const ARMOUR=[0,.15,.35,.25];      // Light, Medium, Heavy, Boss: share of damage blocked
 const WALL=0,ULT=5,maxLv=k=>k==WALL?0:2;
+// wave at which each tier unlocks: first upgrade at 10, second at 25
+const upWave=lv=>[0,10,25][lv];
+const canUp=t=>t.lv<maxLv(t.k)&&lastWave>=upWave(t.lv+1);
 const SLOTS=['Wall','Rapid','Area','Anti-air','Support','Ultimate'];
 
 // ----- waves -----
