@@ -10,14 +10,14 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="css/hud.css?v=18">
-<link rel="stylesheet" href="css/theme.css?v=18">
+<link rel="stylesheet" href="css/hud.css?v=19">
+<link rel="stylesheet" href="css/theme.css?v=19">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Nunito:wght@500;800&display=swap">
-<script src="js/towers.js?v=18"></script>
-<script src="js/sprites.js?v=18"></script>
-<script src="js/creeps.js?v=18"></script>
-<script src="js/combat.js?v=18"></script>
-<script src="js/effects.js?v=18"></script>
+<script src="js/towers.js?v=19"></script>
+<script src="js/sprites.js?v=19"></script>
+<script src="js/creeps.js?v=19"></script>
+<script src="js/combat.js?v=19"></script>
+<script src="js/effects.js?v=19"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
@@ -491,12 +491,15 @@ function focusOn(i,y){camX=i*IW+CX;camY=toImage(W/2,y)[1]}
 function focus(i){zoom=startZoom();focusOn(i,H*.8);sel=null;panel()}
 let intro=null;
 const playIntro=i=>intro={i,t:performance.now()};
+// one slow movement from the overview to your side: sliding and zooming together
 function introStep(){
   if(!intro)return;
-  const p=Math.max(0,Math.min(1,(performance.now()-intro.t-600)/2900)),e=p*p*(3-2*p);
-  const far=minZoom(),near=startZoom(),mix=(a,b)=>a+(b-a)*e;
+  const p=Math.max(0,Math.min(1,(performance.now()-intro.t-400)/4500)),e=(1-Math.cos(Math.PI*p))/2;
+  const far=minZoom(),near=startZoom(),at=(z,x,y)=>{zoom=z;camX=x;camY=y;clamp();return [camX,camY]};
+  const to=[intro.i*IW+CX,toImage(W/2,H*.8)[1]],[x0,y0]=at(far,to[0],IH/2),[x1,y1]=at(near,...to);
   zoom=far*Math.pow(near/far,e);
-  camX=intro.i*IW+CX;camY=mix(IH/2,toImage(W/2,H*.8)[1]);
+  const s=far==near?e:(1/far-1/zoom)/(1/far-1/near);   // slide in step with the zoom
+  camX=x0+(x1-x0)*s;camY=y0+(y1-y0)*s;
   if(p==1){intro=null;showTip()}
 }
 // a tap or scroll skips it
@@ -662,7 +665,7 @@ function solid(img){
 // width of each tower as a share of its tile: walls nearly fill it, towers grow a little with each tier
 const fitWidth=t=>t.k==WALL?.96:(t.k==ULT?.9:.8)+t.lv*.04;
 const sheets={};
-function sheet(key){let i=sheets[key];if(!i){i=sheets[key]=new Image();i.src='assets/anim/'+key+'.webp?v=18'}return i.complete&&i.naturalWidth?i:null}
+function sheet(key){let i=sheets[key];if(!i){i=sheets[key]=new Image();i.src='assets/anim/'+key+'.webp?v=19'}return i.complete&&i.naturalWidth?i:null}
 // which of the 8 rows looks from the tower at (x,y) towards (tx,ty), judged on screen
 function facing(x,y,tx,ty){const a=P(x,y),b=P(tx,ty);return (Math.round((Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI-90)/45)+8)%8}
 // which animation column to show: just after a shot, winding up for the next one, or resting
@@ -701,7 +704,7 @@ function tower(x,y,t,ri){
   badge(t,sx,top+h*box.y0,k);
 }
 // spinning portals: blue sits on the one painted in the map, red is where creeps leave
-const portalImg=n=>{const i=new Image();i.src='assets/fx/portal_'+n+'.png?v=18';return i};
+const portalImg=n=>{const i=new Image();i.src='assets/fx/portal_'+n+'.png?v=19';return i};
 const bluePortal=portalImg('blue'),redPortal=portalImg('red');
 function portal(img,x,y,w,h){   // x,y = centre; w,h = size of the oval itself
   if(!img.complete||!img.naturalWidth)return;
@@ -761,7 +764,7 @@ setInterval(()=>{
   
 hud();
 },50);
-(function frame(){if(lanes){introStep();clamp();draw()}requestAnimationFrame(frame)})();
+(function frame(){if(lanes){introStep();if(!intro)clamp();draw()}requestAnimationFrame(frame)})();
 
 // ----- full screen and install -----
 const root=document.documentElement,goFull=root.requestFullscreen||root.webkitRequestFullscreen;
@@ -803,12 +806,12 @@ $('gridbox').onchange=e=>{showGrid=e.target.checked;try{localStorage.setItem('gr
 for(const b of document.querySelectorAll('.gear'))b.onclick=()=>$('settings').classList.toggle('hide');
 $('done').onclick=()=>$('settings').classList.add('hide');
 </script>
-<script src="js/ui.js?v=18"></script>
-<script src="js/soundMap.js?v=18"></script>
-<script src="js/AudioManager.js?v=18"></script>
-<script src="js/descriptions.js?v=18"></script>
-<script src="js/tooltip.js?v=18"></script>
-<script src="js/hooks.js?v=18"></script>
-<script src="js/towerfx.js?v=18"></script>
+<script src="js/ui.js?v=19"></script>
+<script src="js/soundMap.js?v=19"></script>
+<script src="js/AudioManager.js?v=19"></script>
+<script src="js/descriptions.js?v=19"></script>
+<script src="js/tooltip.js?v=19"></script>
+<script src="js/hooks.js?v=19"></script>
+<script src="js/towerfx.js?v=19"></script>
 </body>
 </html>

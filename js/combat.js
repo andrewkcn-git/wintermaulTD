@@ -15,9 +15,12 @@ const isFlyer=w=>/^(wyvern|dragon|bat$|phoenix)/.test(creepKind(w.n,w.a));
 const airPath=Array.from({length:H},(_,y)=>y*W+MID);
 function spawnCreep(l,w){
   const air=isFlyer(w);
-  l.cr.push({...w,max:w.hp,x:MID,y:0,air,path:air?airPath:path(l.bl,MID),i:0,sl:0,st:0,fz:0,immune:0,gt:0,br:0,bt:0});
+  l.cr.push({...w,max:w.hp,x:MID,y:PORTAL_Y,air,path:air?airPath:path(l.bl,MID),i:0,sl:0,st:0,fz:0,immune:0,gt:0,br:0,bt:0});
 }
 const airborne=m=>m.air&&!(m.gt>0);
+// creeps start inside the portal painted above the grid and walk in; towers can't touch them until they reach row 0
+const PORTAL_Y=-15;
+const arrived=m=>m.y>=0;
 
 // ----- status effects -----
 // Effects wait until the projectile arrives: while delay is set they are queued, not applied.
@@ -59,14 +62,14 @@ function poison(m,dps){if(delay)return later(()=>poison(m,dps));m.stacks=Math.mi
 // called once for each creep that dies
 function creepDied(l,m){
   if(!(m.stacks>0))return;
-  for(const o of l.cr)if(o!==m&&o.hp>0&&!airborne(o)&&Math.hypot(o.x-m.x,o.y-m.y)<=4){
+  for(const o of l.cr)if(o!==m&&o.hp>0&&arrived(o)&&!airborne(o)&&Math.hypot(o.x-m.x,o.y-m.y)<=4){
     o.stacks=Math.max(o.stacks||0,m.stacks-1||1);o.pdps=Math.max(o.pdps||0,m.pdps);o.pz=Math.max(o.pz||0,3);
   }
 }
 
 // ----- towers -----
 const centre=c=>[c%W+.5,(c/W|0)+.5];
-const near=(list,x,y,r)=>list.filter(m=>m.hp>0&&Math.hypot(m.x-x,m.y-y)<=r);
+const near=(list,x,y,r)=>list.filter(m=>m.hp>0&&arrived(m)&&Math.hypot(m.x-x,m.y-y)<=r);
 // enemies along the line from the tower through the target
 function inLine(list,x,y,aim,len){
   const dx=aim.x-x,dy=aim.y-y,d=Math.hypot(dx,dy)||1,ux=dx/d,uy=dy/d;
@@ -100,7 +103,7 @@ function towersTick(l,ri){
     const buff=flags.filter(b=>Math.hypot(b.x-x,b.y-y)<=b.r).reduce((a,b)=>({speed:Math.max(a.speed,b.speed),boost:Math.max(a.boost,b.boost)}),{speed:0,boost:0});
     const power=TIER_POWER[t.lv]*(1+buff.boost);
     const dmg=(q.dmg||0)*power;
-    const canHit=m=>m.hp>0&&(q.air||!airborne(m));
+    const canHit=m=>m.hp>0&&arrived(m)&&(q.air||!airborne(m));
     firing=q.kind;gun={x,y,t,key:towerFile(ri,t.k)};
     if(q.every)ability(l,t,q,ri,x,y,dmg,canHit);
     t.cd=(t.cd||0)-DT*(1+buff.speed);
@@ -190,7 +193,7 @@ function ability(l,t,q,ri,x,y,dmg,canHit){
   delay=q.kind=='lich'?0:flight(firing);
   const toughest=list=>list.sort((a,b)=>b.hp-a.hp);
   if(q.kind=='lich'){
-    const list=l.cr.filter(m=>m.hp>0&&!airborne(m));if(!list.length)return;
+    const list=l.cr.filter(m=>m.hp>0&&arrived(m)&&!airborne(m));if(!list.length)return;
     for(const m of list){freeze(m,2);hurt(m,dmg*2,pen)}
     shout(l,x,y,'ABSOLUTE ZERO');
   }else{

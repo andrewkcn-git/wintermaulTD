@@ -47,7 +47,13 @@ function tinted(img,sx,fw,strength){
   tintPen.fillStyle=`rgba(40,150,255,${strength})`;tintPen.fillRect(0,0,w,h);
   return tintBox;
 }
+// fade and grow in while stepping out of the portal
 function creep(x,y,m){
+  const out=Math.max(0,Math.min(1,(m.y-PORTAL_Y)/6));
+  if(out>=1)return creepBody(x,y,m,1);
+  g.save();creepBody(x,y,m,out);g.restore();
+}
+function creepBody(x,y,m,out){
   const pose=creepPose.get(m)||{x,y,dir:'down',flip:false};
   const dx=x-pose.x,dy=y-pose.y;
   if(Math.abs(dx)+Math.abs(dy)>.05){
@@ -58,6 +64,7 @@ function creep(x,y,m){
   creepPose.set(m,pose);
   const key=m.n+':'+m.a,name=kinds[key]||(kinds[key]=creepKind(m.n,m.a));
   let [file,count,size,views]=CREEPS[name],flip=pose.flip;
+  size*=.6+.4*out;
   // frozen enemies hold still, slowed ones step more slowly
   if(!(m.fz>0))pose.t=(pose.t??m.max)+(Date.now()-(pose.at??Date.now()))/(views?260:90)*(m.st>0?1-m.sl:1);
   pose.at=Date.now();
@@ -69,10 +76,11 @@ function creep(x,y,m){
   }
   if(pose.dir=='side'&&SIDE[name])file=SIDE[name];
   const [sx,sy,k]=P(x,y),img=creepImage(file),h=k*size*1.25;
-  shade(x,y,size*.4);
+  g.globalAlpha=out;
+  if(out>=1)shade(x,y,size*.4);
   // status: a faint mist at the feet (about 80% see-through)
   for(const [on,name] of [[m.fz>0||m.st>0,'blue'],[m.stacks>0,'poison'],[m.bt>0,'blood']]){const mist=on&&fxImg('mist_'+name);
-    if(mist){const w=k*size*1.3;g.globalAlpha=.22;g.drawImage(mist,sx-w/2,sy+k*.4-w*.45,w,w*2/3);g.globalAlpha=1}}
+    if(mist){const w=k*size*1.3;g.globalAlpha=.22*out;g.drawImage(mist,sx-w/2,sy+k*.4-w*.45,w,w*2/3);g.globalAlpha=out}}
   const up=m.air&&!(m.gt>0)?k*1.5:0;
   let top=sy+k*.4-h-up;
   if(img){
@@ -83,6 +91,7 @@ function creep(x,y,m){
     else g.drawImage(img,frame*fw,0,fw,img.height,-w/2,-h/2,w,h);
     g.restore();
   }
+  if(out<1)return;   // no health bar until it is out
   const bw=k*Math.max(1.8,size*.8);
   g.fillStyle='#000b';g.fillRect(sx-bw/2,top-6,bw,5);
   g.fillStyle=m.st>0||m.fz>0?'#6fd4ff':'#5fe04a';g.fillRect(sx-bw/2+1,top-5,(bw-2)*Math.max(0,m.hp/m.max),3);
