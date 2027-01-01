@@ -73,6 +73,7 @@ function drawEffects(){
     const [x,y,k]=lift(v.l.i*G+v.x,v.y,v.n=='mortar'?0:.6);
     const faint=['lightning','imp_shatter','imp_arc','hit0'].includes(v.n)?.4:1;
     g.globalAlpha=faint<1?faint*(1-p):p>.7?(1-p)/.3:1;
+    if(v.n=='alert')continue;   // leak: sound only, the red portal marks the spot
     if(v.n=='mortar'){const img=fxImg('mortar_blast');if(img){const t=p*v.dur,i=Math.min(15,Math.floor(t/.1)),w=k*v.w;
         g.globalAlpha=t<1.6?1:Math.max(0,(v.dur-t)/(v.dur-1.6));g.drawImage(img,i*256,0,256,256,x-w/2,y-w*.727,w,w)}}
     else if(v.n.startsWith('mist_')){const img=fxImg(v.n);if(img){const w=k*v.w;g.globalAlpha=.3*(1-p);g.drawImage(img,x-w/2,y-w/3,w,w*2/3)}}

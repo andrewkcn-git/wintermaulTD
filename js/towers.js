@@ -98,6 +98,9 @@ const RACES=[
   {n:'Doom Mortar',kind:'mortar',cost:550,dmg:1170,rg:5,cd:2.2,splash:2,every:25,d:'Enormous shells with a huge blast. Every 25 s: Apocalypse Barrage, 3 extra shells on the toughest enemies that stun them for 1 s. Ground only.'}
  ]}
 ];
+// balance knobs: all tower damage and all tower and wall prices
+const POWER=.5,PRICE=.5;
+for(const r of RACES)for(const t of r.t){t.cost=Math.round(t.cost*PRICE);if(t.dmg)t.dmg*=POWER;if(t.poison)t.poison*=POWER}
 RACES.forEach(r=>r.t[ULT].ult=true);
 
 const reach=(q,lv)=>q.rg?(q.rg+lv*.25)*2*RANGE_SCALE:0;

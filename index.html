@@ -10,14 +10,14 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="css/hud.css?v=17">
-<link rel="stylesheet" href="css/theme.css?v=17">
+<link rel="stylesheet" href="css/hud.css?v=18">
+<link rel="stylesheet" href="css/theme.css?v=18">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Nunito:wght@500;800&display=swap">
-<script src="js/towers.js?v=17"></script>
-<script src="js/sprites.js?v=17"></script>
-<script src="js/creeps.js?v=17"></script>
-<script src="js/combat.js?v=17"></script>
-<script src="js/effects.js?v=17"></script>
+<script src="js/towers.js?v=18"></script>
+<script src="js/sprites.js?v=18"></script>
+<script src="js/creeps.js?v=18"></script>
+<script src="js/combat.js?v=18"></script>
+<script src="js/effects.js?v=18"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
@@ -493,11 +493,11 @@ let intro=null;
 const playIntro=i=>intro={i,t:performance.now()};
 function introStep(){
   if(!intro)return;
-  const p=Math.max(0,Math.min(1,(performance.now()-intro.t-400)/1600)),e=p*p*(3-2*p);
+  const p=Math.max(0,Math.min(1,(performance.now()-intro.t-600)/2900)),e=p*p*(3-2*p);
   const far=minZoom(),near=startZoom(),mix=(a,b)=>a+(b-a)*e;
   zoom=far*Math.pow(near/far,e);
   camX=intro.i*IW+CX;camY=mix(IH/2,toImage(W/2,H*.8)[1]);
-  if(p==1)intro=null;
+  if(p==1){intro=null;showTip()}
 }
 // a tap or scroll skips it
 for(const n of ['pointerdown','wheel'])addEventListener(n,()=>{if(intro){intro.t=-1e9;introStep()}},true);
@@ -662,7 +662,7 @@ function solid(img){
 // width of each tower as a share of its tile: walls nearly fill it, towers grow a little with each tier
 const fitWidth=t=>t.k==WALL?.96:(t.k==ULT?.9:.8)+t.lv*.04;
 const sheets={};
-function sheet(key){let i=sheets[key];if(!i){i=sheets[key]=new Image();i.src='assets/anim/'+key+'.webp?v=17'}return i.complete&&i.naturalWidth?i:null}
+function sheet(key){let i=sheets[key];if(!i){i=sheets[key]=new Image();i.src='assets/anim/'+key+'.webp?v=18'}return i.complete&&i.naturalWidth?i:null}
 // which of the 8 rows looks from the tower at (x,y) towards (tx,ty), judged on screen
 function facing(x,y,tx,ty){const a=P(x,y),b=P(tx,ty);return (Math.round((Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI-90)/45)+8)%8}
 // which animation column to show: just after a shot, winding up for the next one, or resting
@@ -700,11 +700,19 @@ function tower(x,y,t,ri){
   g.drawImage(img,sx-w*(box.x0+box.x1)/2,top,w,h);
   badge(t,sx,top+h*box.y0,k);
 }
+// spinning portals: blue sits on the one painted in the map, red is where creeps leave
+const portalImg=n=>{const i=new Image();i.src='assets/fx/portal_'+n+'.png?v=18';return i};
+const bluePortal=portalImg('blue'),redPortal=portalImg('red');
+function portal(img,x,y,w,h){   // x,y = centre; w,h = size of the oval itself
+  if(!img.complete||!img.naturalWidth)return;
+  const bw=w*300/275,bh=h*226/199,f=Math.floor(Date.now()/80)%12;
+  g.drawImage(img,f*300,0,300,226,x-bw/2,y-bh/2,bw,bh);
+}
 function battlefield(){
   if(!mapImg.complete||!mapImg.naturalWidth)return;
   for(const l of lanes){
     const x=innerWidth/2+(l.i*IW-camX)*zoom,y=innerHeight/2-camY*zoom;
-    if(x<innerWidth&&x+IW*zoom>0)g.drawImage(mapImg,x,y,IW*zoom+1,IH*zoom);
+    if(x<innerWidth&&x+IW*zoom>0){g.drawImage(mapImg,x,y,IW*zoom+1,IH*zoom);portal(bluePortal,x+1286*zoom,y+114*zoom,102*zoom,81*zoom)}
   }
 }
 function draw(){
@@ -714,6 +722,7 @@ function draw(){
   for(const l of lanes){
     const lx=l.i*G,ri=R.players[l.id].race,race=RACES[ri];
     grid(lx);
+    {const [ex,ey,k]=P(lx+MID+.5,H-.5);portal(redPortal,ex,ey,k*5.5,k*4)}
     for(const c in l.tw)pad(lx+c%W+1,(c/W|0)+1);
     for(const c in l.tw)aura(lx+c%W+1,(c/W|0)+1,l.tw[c],ri);
     for(const c in l.tw){const x=lx+c%W+1,y=(c/W|0)+1;add(y,()=>tower(x,y,l.tw[c],ri))}
@@ -778,13 +787,14 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
 
 
 // First-time tip
-if(!localStorage.getItem('wm.tipShown')){
-  setTimeout(()=>{
+function showTip(){
+  let seen;try{seen=localStorage.getItem('wm.tip2')}catch(e){}
+  if(!seen){
     const t=document.createElement('div');t.className='box';t.style.cssText='position:fixed;left:50%;top:30%;transform:translateX(-50%);z-index:8;padding:16px;max-width:320px;text-align:center;background:#08131fe0;border:2px solid #c9a24b';
-    t.innerHTML='<b>Quick tip</b><p>Drag a tower icon from the bottom onto the map and lift to build. Hold any button for a description. Walls make enemies walk farther.</p><button id="tipok">Got it</button>';
+    t.innerHTML='<b>Quick tip</b><p>Start by building a <b>Rapid tower</b> (the second icon, next to the wall) to handle the first wave. Drag a tower icon from the bottom onto the map and lift to build. Hold any button for a description. Walls make enemies walk farther.</p><button id="tipok">Got it</button>';
     document.body.append(t);
-    t.querySelector('#tipok').onclick=()=>{t.remove();localStorage.setItem('wm.tipShown','1')};
-  },2600);
+    t.querySelector('#tipok').onclick=()=>{t.remove();localStorage.setItem('wm.tip2','1')};
+  }
 }
 
 // ----- settings -----
@@ -793,12 +803,12 @@ $('gridbox').onchange=e=>{showGrid=e.target.checked;try{localStorage.setItem('gr
 for(const b of document.querySelectorAll('.gear'))b.onclick=()=>$('settings').classList.toggle('hide');
 $('done').onclick=()=>$('settings').classList.add('hide');
 </script>
-<script src="js/ui.js?v=17"></script>
-<script src="js/soundMap.js?v=17"></script>
-<script src="js/AudioManager.js?v=17"></script>
-<script src="js/descriptions.js?v=17"></script>
-<script src="js/tooltip.js?v=17"></script>
-<script src="js/hooks.js?v=17"></script>
-<script src="js/towerfx.js?v=17"></script>
+<script src="js/ui.js?v=18"></script>
+<script src="js/soundMap.js?v=18"></script>
+<script src="js/AudioManager.js?v=18"></script>
+<script src="js/descriptions.js?v=18"></script>
+<script src="js/tooltip.js?v=18"></script>
+<script src="js/hooks.js?v=18"></script>
+<script src="js/towerfx.js?v=18"></script>
 </body>
 </html>
