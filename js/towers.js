@@ -12,7 +12,7 @@ const canUp=t=>t.lv<maxLv(t.k)&&lastWave>=upWave(t.lv+1);
 const SLOTS=['Wall','Rapid','Area','Anti-air','Support','Ultimate'];
 
 // ----- waves -----
-const WAVES=50;
+const WAVES=60;
 // after wave `from`, every wave adds: tougher enemies (hp, and ramp makes that accelerate),
 // faster enemies, one more enemy every `extra` waves, and bonus gold to keep upgrading
 const LATE={from:30,hp:1.07,ramp:.02,speed:.012,extra:3,gold:12};

@@ -15,7 +15,7 @@ const isFlyer=w=>/^(wyvern|dragon|bat$|phoenix)/.test(creepKind(w.n,w.a));
 const airPath=Array.from({length:H},(_,y)=>y*W+MID);
 function spawnCreep(l,w){
   const air=isFlyer(w);
-  l.cr.push({...w,max:w.hp,x:MID,y:PORTAL_Y,air,path:air?airPath:path(l.bl,MID),i:0,sl:0,st:0,fz:0,immune:0,gt:0,br:0,bt:0});
+  l.cr.push({...w,spd:w.spd*(/wolf/.test(creepKind(w.n,w.a))?1.25:1),max:w.hp,x:MID,y:PORTAL_Y,air,path:air?airPath:path(l.bl,MID),i:0,sl:0,st:0,fz:0,immune:0,gt:0,br:0,bt:0});
 }
 const airborne=m=>m.air&&!(m.gt>0);
 // creeps start inside the portal painted above the grid and walk in; towers can't touch them until they reach row 0

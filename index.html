@@ -10,14 +10,14 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="css/hud.css?v=19">
-<link rel="stylesheet" href="css/theme.css?v=19">
+<link rel="stylesheet" href="css/hud.css?v=21">
+<link rel="stylesheet" href="css/theme.css?v=21">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Nunito:wght@500;800&display=swap">
-<script src="js/towers.js?v=19"></script>
-<script src="js/sprites.js?v=19"></script>
-<script src="js/creeps.js?v=19"></script>
-<script src="js/combat.js?v=19"></script>
-<script src="js/effects.js?v=19"></script>
+<script src="js/towers.js?v=21"></script>
+<script src="js/sprites.js?v=21"></script>
+<script src="js/creeps.js?v=21"></script>
+<script src="js/combat.js?v=21"></script>
+<script src="js/effects.js?v=21"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
@@ -161,8 +161,7 @@ body:has(#board.hide) #corner-btns #cup{display:none}
   <div id="entry"><button id="create">Create room</button> <input id="code" placeholder="Code" maxlength="4" size="5"> <button id="join">Join room</button> <button id="solo">Play offline</button></div>
   <div id="room" class="hide">
     <h1 id="rc"></h1><div id="who"></div>
-    <label><input type="checkbox" id="bot" checked> Add Benchmark Bot</label>
-    <label><input type="checkbox" id="bot2" checked> Add Elite Bot</label>
+    <label><input type="checkbox" id="bot" checked> Add Bots</label>
     <label><input type="checkbox" id="team"> 2v2 teams (1+2 vs 3+4)</label>
     <div><button id="start">Start match</button></div>
   </div>
@@ -229,7 +228,7 @@ $('create').onclick=async()=>{
   if(!db)return;
   const A='ABCDEFGHJKLMNPQRSTUVWXYZ';
   do{code=[0,0,0,0].map(()=>A[Math.random()*A.length|0]).join('');ref=db.ref('rooms/'+code)}while((await ref.get()).exists());
-  await ref.set({state:'lobby',speed:1,bot:true,bot2:true,players:{[me]:{...myPlayer(),t:0}}});listen();
+  await ref.set({state:'lobby',speed:1,bot:true,players:{[me]:{...myPlayer(),t:0}}});listen();
 };
 $('join').onclick=async()=>{
   if(!db)return;
@@ -243,18 +242,23 @@ $('join').onclick=async()=>{
   if(res.committed&&res.snapshot.child('players/'+me).exists()){ref=r;listen()}
   else $('msg').textContent='Room not found, full, or already started.';
 };
-$('solo').onclick=()=>{R={state:'lobby',speed:1,bot:true,bot2:true,players:{[me]:myPlayer()}};code='SOLO';$('bot').checked=$('bot2').checked=true;onRoom()};
+$('solo').onclick=()=>{R={state:'lobby',speed:1,bot:true,players:{[me]:myPlayer()}};code='SOLO';$('bot').checked=true;onRoom()};
 
 const isBot=id=>id.startsWith('bot');
 const humans=()=>Object.keys(R.players).filter(id=>!isBot(id)&&!R.players[id].gone).sort((a,b)=>R.players[a].t-R.players[b].t);
 const isHost=()=>humans()[0]==me;
 const mine=id=>id==me||(isBot(id)&&isHost());
 $('race').onchange=()=>{if(R&&R.state=='lobby')write({['players/'+me+'/race']:+$('race').value})};
-for(const k of ['bot','bot2','team'])$(k).onchange=()=>write({[k]:$(k).checked});
+for(const k of ['bot','team'])$(k).onchange=()=>write({[k]:$(k).checked});
 $('start').onclick=()=>{
-  const order=humans(),u={state:'play',bot:$('bot').checked,bot2:$('bot2').checked,team:$('team').checked};
-  if(u.bot){order.push('bot');u['players/bot']=newPlayer('Bot',1)}
-  if(u.bot2){order.push('bot2');u['players/bot2']=newPlayer('Elite Bot',ELITE_RACE)}
+  const order=humans(),u={state:'play',bot:$('bot').checked,team:$('team').checked};
+  if(u.bot){   // three bots, each a different race (and different from the players where possible)
+    const taken=order.map(id=>R.players[id].race),used=[];
+    for(const [id,name,pref] of [['bot3','Champion Bot',0],['bot2','Elite Bot',ELITE_RACE],['bot','Bot',1]]){
+      const free=[0,1,2,3].filter(r=>!used.includes(r)),open=free.filter(r=>!taken.includes(r)),from=open.length?open:free;
+      const race=from.includes(pref)?pref:from[0];used.push(race);u['players/'+id]=newPlayer(name,race)}
+    order.push('bot','bot2','bot3');
+  }
   if(u.team&&order.length!=4){$('msg').textContent='2v2 needs exactly 4 players (the bot counts).';return}
   u.order=order;write(u);
 };
@@ -264,7 +268,7 @@ function onRoom(){
     $('entry').classList.add('hide');$('room').classList.remove('hide');$('lobby').classList.add('inroom');
     $('rc').textContent=code;
     $('who').innerHTML=humans().map(id=>esc(R.players[id].name)+' ('+RACES[R.players[id].race].n+')').join('<br>');
-    for(const k of ['bot','bot2','team']){if(!isHost())$(k).checked=!!R[k];$(k).disabled=!isHost()}
+    for(const k of ['bot','team']){if(!isHost())$(k).checked=!!R[k];$(k).disabled=!isHost()}
     $('start').classList.toggle('hide',!isHost());
     return;
   }
@@ -399,7 +403,7 @@ function step(){
     }
     l.cr=l.cr.filter(m=>!m.leaked);
     towersTick(l,p.race);
-    l.cr=l.cr.filter(m=>{if(m.hp>0)return true;creepDied(l,m);boom(l,'mist_blood',m.x+.5,m.y+.8,3,.9);boom(l,'die'+m.a,m.x+.5,m.y+.5,m.a==3?5:2.4,.55);if(mine(l.id))boom(l,'coin',m.x+.5,m.y,2,.6);if(mine(l.id)){p.kills++;p.gold+=m.gold;if(p.race==1){l.tip=(l.tip||0)+m.gold*.1;const t=Math.floor(l.tip);p.gold+=t;l.tip-=t}}return false});
+    l.cr=l.cr.filter(m=>{if(m.hp>0)return true;creepDied(l,m);const fxN=vfx.length;boom(l,'mist_blood',m.x+.5,m.y+.8,3,.9);boom(l,'die'+m.a,m.x+.5,m.y+.5,m.a==3?5:2.4,.55);tagFx(fxN,m);if(mine(l.id))boom(l,'coin',m.x+.5,m.y,2,.6);if(mine(l.id)){p.kills++;p.gold+=Math.round(m.gold*(BOT_GOLD[l.id]||1));if(p.race==1){l.tip=(l.tip||0)+m.gold*.1;const t=Math.floor(l.tip);p.gold+=t;l.tip-=t}}return false});
     l.fx=l.fx.filter(f=>{if((f.life-=DT)>0)return true;if(!f.text)impact(l,f,p.race);return false});
     if(mine(l.id)&&lastWave==WAVES&&!l.q.length&&!l.cr.length)p.done=true;
   }
@@ -418,15 +422,17 @@ function botTurn(){
 // Elite bot: a tighter maze. Its towers stay in the middle, where they reach the flyers and both sides of the path;
 // the 4 squares nearest each edge only ever get walls.
 const ELITE_RACE=2,EDGE=4;
+// extra kill gold: the simple bot and the champion get a head start on their rivals
+const BOT_GOLD={bot:1.15,bot3:1.2};
 const atEdge=x=>x<EDGE||x+2>W-EDGE;
 const ELITE_PLAN=(()=>{const rows=[];
   for(let y=34,n=0;y<=82;y+=4,n++){const xs=[];for(let i=0;i<11;i++)xs.push(n%2?2+i*2:i*2);rows.push({y,xs})}
   // middle rows first; inside a row, the squares nearest the middle first
   rows.sort((a,b)=>Math.abs(a.y-56)-Math.abs(b.y-56));
   return rows.map(r=>r.xs.sort((a,b)=>Math.abs(a+1-MID)-Math.abs(b+1-MID)).map(x=>r.y*W+x))})();
-function eliteTurn(){
-  const l=lanes.find(l=>l.id=='bot2');if(!l||!isHost()||out('bot2'))return;
-  const p=R.players.bot2,types=RACES[p.race].t,have=k=>Object.values(l.tw).filter(t=>t.k==k).length;
+function eliteTurn(id){
+  const l=lanes.find(l=>l.id==id);if(!l||!isHost()||out(id))return;
+  const p=R.players[id],types=RACES[p.race].t,have=k=>Object.values(l.tw).filter(t=>t.k==k).length;
   const towers=Object.values(l.tw).filter(t=>t.k!=WALL).length;
   const price=c=>cost(types[l.tw[c].k],l.tw[c].lv+1);
   const up=Object.keys(l.tw).filter(c=>l.tw[c].k!=WALL&&canUp(l.tw[c])).sort((a,b)=>price(a)-price(b))[0];
@@ -665,7 +671,7 @@ function solid(img){
 // width of each tower as a share of its tile: walls nearly fill it, towers grow a little with each tier
 const fitWidth=t=>t.k==WALL?.96:(t.k==ULT?.9:.8)+t.lv*.04;
 const sheets={};
-function sheet(key){let i=sheets[key];if(!i){i=sheets[key]=new Image();i.src='assets/anim/'+key+'.webp?v=19'}return i.complete&&i.naturalWidth?i:null}
+function sheet(key){let i=sheets[key];if(!i){i=sheets[key]=new Image();i.src='assets/anim/'+key+'.webp?v=21'}return i.complete&&i.naturalWidth?i:null}
 // which of the 8 rows looks from the tower at (x,y) towards (tx,ty), judged on screen
 function facing(x,y,tx,ty){const a=P(x,y),b=P(tx,ty);return (Math.round((Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI-90)/45)+8)%8}
 // which animation column to show: just after a shot, winding up for the next one, or resting
@@ -704,7 +710,7 @@ function tower(x,y,t,ri){
   badge(t,sx,top+h*box.y0,k);
 }
 // spinning portals: blue sits on the one painted in the map, red is where creeps leave
-const portalImg=n=>{const i=new Image();i.src='assets/fx/portal_'+n+'.png?v=19';return i};
+const portalImg=n=>{const i=new Image();i.src='assets/fx/portal_'+n+'.png?v=21';return i};
 const bluePortal=portalImg('blue'),redPortal=portalImg('red');
 function portal(img,x,y,w,h){   // x,y = centre; w,h = size of the oval itself
   if(!img.complete||!img.naturalWidth)return;
@@ -755,7 +761,7 @@ setInterval(()=>{
   const now=Date.now(),dt=(now-last)/1000;last=now;
   if(!lanes||over)return;
   acc=Math.min(60,acc+dt*R.speed);
-  while(acc>=DT&&!over){acc-=DT;step();if((botT+=DT)>=.8){botT=0;botTurn();eliteTurn()}}
+  while(acc>=DT&&!over){acc-=DT;step();if((botT+=DT)>=.8){botT=0;botTurn();eliteTurn('bot2');eliteTurn('bot3')}}
   if((syncT+=dt)>.5||over){
     syncT=0;const u={};
     for(const id of R.order)if(mine(id))for(const k of ['gold','kills','leak','done'])u['players/'+id+'/'+k]=R.players[id][k]||0;
@@ -806,12 +812,12 @@ $('gridbox').onchange=e=>{showGrid=e.target.checked;try{localStorage.setItem('gr
 for(const b of document.querySelectorAll('.gear'))b.onclick=()=>$('settings').classList.toggle('hide');
 $('done').onclick=()=>$('settings').classList.add('hide');
 </script>
-<script src="js/ui.js?v=19"></script>
-<script src="js/soundMap.js?v=19"></script>
-<script src="js/AudioManager.js?v=19"></script>
-<script src="js/descriptions.js?v=19"></script>
-<script src="js/tooltip.js?v=19"></script>
-<script src="js/hooks.js?v=19"></script>
-<script src="js/towerfx.js?v=19"></script>
+<script src="js/ui.js?v=21"></script>
+<script src="js/soundMap.js?v=21"></script>
+<script src="js/AudioManager.js?v=21"></script>
+<script src="js/descriptions.js?v=21"></script>
+<script src="js/tooltip.js?v=21"></script>
+<script src="js/hooks.js?v=21"></script>
+<script src="js/towerfx.js?v=21"></script>
 </body>
 </html>

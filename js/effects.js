@@ -29,7 +29,10 @@ function muzzle(f,lx,bx,by){
   const reachOut=m&&m.dirs>1?bw*.42:0;
   return [sx+dx/d*reachOut,top+dy/d*reachOut*.5,k];
 }
-function impact(l,f,ri,arrived){
+// effects remember their creep, so they appear at a flyer's height
+const tagFx=(n,m)=>vfx.slice(n).forEach(v=>v.m=m);
+function impact(l,f,ri,arrived){const n=vfx.length;burst(l,f,ri,arrived);tagFx(n,f.m)}
+function burst(l,f,ri,arrived){
   if(f.kind=='chain'&&!arrived)return;
   const s=SHOTS[f.kind]||{},x=f.tx+.5,y=f.ty+.5,w=f.sp?f.sp*2*RANGE_SCALE*1.6:4;
   // mortar: the 16-frame explosion (50 ms each), then the crater fades
@@ -42,7 +45,7 @@ function impact(l,f,ri,arrived){
 }
 function drawShot(l,f,lx){
   if(f.m&&f.m.hp>0){f.tx=f.m.x;f.ty=f.m.y}   // follow the moving target
-  const s=SHOTS[f.kind]||{},b=lift(lx+f.tx,f.ty+.5,.6),a=muzzle(f,lx,b[0],b[1]),p=Math.min(1,Math.max(0,1-f.life/f.dur));
+  const s=SHOTS[f.kind]||{},b=lift(lx+f.tx,f.ty+.5,hitZ(f.m)),a=muzzle(f,lx,b[0],b[1]),p=Math.min(1,Math.max(0,1-f.life/f.dur));
   const dx=b[0]-a[0],dy=b[1]-a[1],k=b[2]*SHOT_SCALE;
   if(s.beam){const img=proj(s.beam),len=Math.hypot(dx,dy);if(img){g.save();g.translate(a[0],a[1]);g.rotate(Math.atan2(dy,dx));g.drawImage(img,0,-k*.9,len,k*1.8);g.restore()}return}
   if(s.zap||!s.fly){ // jagged lightning
@@ -70,10 +73,10 @@ function drawEffects(){
   const now=Date.now();
   for(let i=vfx.length-1;i>=0;i--){const v=vfx[i],p=(now-v.t)/1000/v.dur;
     if(p>=1){vfx.splice(i,1);continue}
-    const [x,y,k]=lift(v.l.i*G+v.x,v.y,v.n=='mortar'?0:.6);
-    const faint=['lightning','imp_shatter','imp_arc','hit0'].includes(v.n)?.4:1;
+    const [x,y,k]=lift(v.l.i*G+v.x,v.y,v.n=='mortar'?0:hitZ(v.m));
+    const faint=['lightning','imp_shatter','imp_arc','hit0'].includes(v.n)?.4:['mortar','build','upgrade','sell','coin'].includes(v.n)?1:.6;   // effects on creeps stay see-through
     g.globalAlpha=faint<1?faint*(1-p):p>.7?(1-p)/.3:1;
-    if(v.n=='alert')continue;   // leak: sound only, the red portal marks the spot
+    if(v.n=='alert'||v.n=='hit2')continue;   // hit2: the old snowflake, sound only   // leak: sound only, the red portal marks the spot
     if(v.n=='mortar'){const img=fxImg('mortar_blast');if(img){const t=p*v.dur,i=Math.min(15,Math.floor(t/.1)),w=k*v.w;
         g.globalAlpha=t<1.6?1:Math.max(0,(v.dur-t)/(v.dur-1.6));g.drawImage(img,i*256,0,256,256,x-w/2,y-w*.727,w,w)}}
     else if(v.n.startsWith('mist_')){const img=fxImg(v.n);if(img){const w=k*v.w;g.globalAlpha=.3*(1-p);g.drawImage(img,x-w/2,y-w/3,w,w*2/3)}}

@@ -15,21 +15,25 @@ for(const n of ['frost','magma','void'])CREEPS['dragon_'+n]=['bosses/dragon_'+n,
 // newer art: its own 8-frame sheet for walking down and for walking sideways
 CREEPS.lord_frost=['lords/knight_frost_front',8,3.4];
 const SIDE={knight:'elites/undead_knight_side',lord_frost:'lords/knight_frost_side'};
+// wolves, werewolf and demon lord: one sheet for walking down/up, one for sideways
+for(const [n,f,h] of [['wolf_grey',5,2.2],['wolf',5,2.4],['wolf_black',5,2.2],['wolf_ice',5,2.6],['werewolf',10,3],['demon',10,4.4]]){
+  const file='beasts/'+(n=='wolf'?'wolf_dire':n);CREEPS[n]=[file+'_front',f,h];SIDE[n]=file+'_side'}
 CREEPS.phoenix=['phoenix/phoenix_fly_up',6,3.8];
 
 for(const [n,h] of [['archer',2.2],['zombie',2.1],['abomination',3],['lich',2.8],['banshee',2.4],['brute',2.6],['bat',1.8],['spider',1.7]])CREEPS[n]=['undead/'+n,12,h];
 // who appears, in wave order, for each armour type (light, medium, heavy, boss)
-const ROSTER=[
-  ['skeleton','ghoul','spider','bat','zombie','archer','wolf','wyvern_shadow','hound','wyvern_frost','wyvern_fire','wyvern_spectral'],
-  ['wraith','shaman','banshee','lich','wyvern_void','warlock','golem_moss','lord_nature','golem_forest','lord_holy'],
-  ['knight','rider','brute','abomination','golem_frost','golem_magma','golem_void','lord_frost','lord_fire','lord_void'],
-  ['lord_frost','dragon_frost','phoenix','dragon_magma','lord_void','dragon_void']
+// the creep of every wave, 1 to 60, ten per line. Boss waves are every 5th.
+const WAVE_CREEPS=[
+  'skeleton','wraith','knight','wolf_grey','lord_frost','rider','ghoul','shaman','werewolf','demon',
+  'banshee','brute','spider','lich','dragon_frost','bat','wolf_ice','abomination','zombie','phoenix',
+  'golem_frost','wolf','wyvern_void','golem_magma','dragon_magma','warlock','werewolf','archer','golem_moss','lord_void',
+  'wyvern_shadow','lord_nature','golem_void','wolf_black','dragon_void','lord_frost','hound','golem_forest','lord_fire','demon',
+  'wolf_ice','lord_void','wyvern_frost','lord_holy','lord_frost','wolf_grey','wraith','knight','wyvern_fire','dragon_frost',
+  'werewolf','wyvern_spectral','shaman','rider','phoenix','wolf_ice','brute','wolf_black','banshee','demon'
 ];
-function creepKind(wave,type){
-  let turn=0;
-  for(let n=1;n<wave;n++)if((n%5?(n-1)%3:3)==type)turn++;
-  return ROSTER[type][turn%ROSTER[type].length];
-}
+// how high above the ground a creep is hit: flyers are drawn in the air
+const hitZ=m=>m&&m.air&&!(m.gt>0)?CREEPS[creepKind(m.n,m.a)][2]*1.25+2.2:.6;
+const creepKind=(wave,type)=>WAVE_CREEPS[(wave-1)%WAVE_CREEPS.length];
 const creepImages={},creepPose=new WeakMap(),kinds={};
 function creepImage(file){
   let i=creepImages[file];
@@ -77,11 +81,11 @@ function creepBody(x,y,m,out){
   if(pose.dir=='side'&&SIDE[name])file=SIDE[name];
   const [sx,sy,k]=P(x,y),img=creepImage(file),h=k*size*1.25;
   g.globalAlpha=out;
-  if(out>=1)shade(x,y,size*.4);
+  const up=m.air&&!(m.gt>0)?k*1.5:0;
+  if(out>=1&&!up)shade(x,y,size*.4);
   // status: a faint mist at the feet (about 80% see-through)
   for(const [on,name] of [[m.fz>0||m.st>0,'blue'],[m.stacks>0,'poison'],[m.bt>0,'blood']]){const mist=on&&fxImg('mist_'+name);
-    if(mist){const w=k*size*1.3;g.globalAlpha=.22*out;g.drawImage(mist,sx-w/2,sy+k*.4-w*.45,w,w*2/3);g.globalAlpha=out}}
-  const up=m.air&&!(m.gt>0)?k*1.5:0;
+    if(mist){const w=k*size*1.3;g.globalAlpha=.22*out;g.drawImage(mist,sx-w/2,sy+k*.4-w*.45-up,w,w*2/3);g.globalAlpha=out}}
   let top=sy+k*.4-h-up;
   if(img){
     const fw=img.width/count,w=h*fw/img.height;
